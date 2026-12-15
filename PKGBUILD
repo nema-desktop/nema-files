@@ -8,17 +8,17 @@ url="https://github.com/nema-desktop/nema-files"
 license=('GPL3')
 depends=('gtk3' 'gvfs' 'shared-mime-info')
 makedepends=('gcc' 'make' 'pkgconf' 'gettext')
-optdepends=('gvfs-mtp: phones' 'gvfs-smb: Windows shares')
-
-source=("$pkgname-$pkgver.tar.gz::https://github.com/nema-desktop/$pkgname/archive/refs/tags/$pkgver.tar.gz")
-sha256sums=('SKIP')
+optdepends=(
+    'gvfs-mtp: Mobile device support'
+    'gvfs-smb: Windows network shares'
+)
 
 build() {
-    cd "$pkgname-$pkgver"
+    cd "$startdir"
     make
 }
 
 package() {
-    cd "$pkgname-$pkgver"
+    cd "$startdir"
     make DESTDIR="$pkgdir" PREFIX=/usr install
 }
