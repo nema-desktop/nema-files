@@ -1,0 +1,323 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: nema-files 0.2.0\n"
+"PO-Revision-Date: 2026-12-15 08:00+0200\n"
+"Last-Translator: Helwan Linux\n"
+"Language-Team: Arabic\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
+
+msgid "Rename"
+msgstr "إعادة تسمية"
+
+msgid "Create"
+msgstr "إنشاء"
+
+msgid "%s (copy)%s"
+msgstr "%s (نسخة)%s"
+
+msgid "%s (copy %d)%s"
+msgstr "%s (نسخة %d)%s"
+
+msgid "Folder"
+msgstr "مجلد"
+
+msgid "%s, modified %s"
+msgstr "%s، تاريخ التعديل %s"
+
+msgid "A folder named “%s” already exists here"
+msgstr "يوجد هنا مجلد بنفس الاسم «%s»"
+
+msgid "A file named “%s” already exists here"
+msgstr "يوجد هنا ملف بنفس الاسم «%s»"
+
+msgid "Existing: %s\nNew: %s"
+msgstr "الموجود: %s\nالجديد: %s"
+
+msgid "_Cancel"
+msgstr "إ_لغاء"
+
+msgid "_Skip"
+msgstr "_تخطي"
+
+msgid "Keep _both"
+msgstr "الاحتفاظ بال_اثنين"
+
+msgid "_Merge"
+msgstr "_دمج"
+
+msgid "_Replace"
+msgstr "است_بدال"
+
+msgid "Apply to all remaining conflicts"
+msgstr "تطبيق على باقي حالات التعارض"
+
+msgid "Special files cannot be copied"
+msgstr "لا يمكن نسخ الملفات الخاصة"
+
+msgid "The item no longer exists"
+msgstr "العنصر لم يعد موجودًا"
+
+msgid "A folder and a file cannot replace each other"
+msgstr "لا يمكن لمجلد وملف أن يحل أحدهما محل الآخر"
+
+msgid "A folder cannot be put inside itself"
+msgstr "لا يمكن وضع المجلد داخل نفسه"
+
+msgid "The original location is unknown"
+msgstr "المكان الأصلي غير معروف"
+
+msgid "The item is no longer in the trash"
+msgstr "العنصر لم يعد في سلة المهملات"
+
+msgid "failed"
+msgstr "فشل"
+
+msgid "… and %u more\n"
+msgstr "… و%u آخرين\n"
+
+msgid "Copy"
+msgstr "نسخ"
+
+msgid "Move"
+msgstr "نقل"
+
+msgid "Move to trash"
+msgstr "نقل إلى سلة المهملات"
+
+msgid "Restore"
+msgstr "استعادة"
+
+msgid "Some items could not be processed"
+msgstr "تعذّرت معالجة بعض العناصر"
+
+msgid "Copying"
+msgstr "جارٍ النسخ"
+
+msgid "Moving"
+msgstr "جارٍ النقل"
+
+msgid "Moving to trash"
+msgstr "جارٍ النقل إلى السلة"
+
+msgid "Deleting"
+msgstr "جارٍ الحذف"
+
+msgid "Restoring"
+msgstr "جارٍ الاستعادة"
+
+msgid "Undoing"
+msgstr "جارٍ التراجع"
+
+msgid "Cannot change the permissions"
+msgstr "تعذّر تغيير الصلاحيات"
+
+msgid "Properties"
+msgstr "الخصائص"
+
+msgid "_Close"
+msgstr "_إغلاق"
+
+msgid "_OK"
+msgstr "_موافق"
+
+msgid "Name"
+msgstr "الاسم"
+
+msgid "Type"
+msgstr "النوع"
+
+msgid "Size"
+msgstr "الحجم"
+
+msgid "Calculating…"
+msgstr "جارٍ الحساب…"
+
+msgid "Location"
+msgstr "المكان"
+
+msgid "Modified"
+msgstr "آخر تعديل"
+
+msgid "Accessed"
+msgstr "آخر وصول"
+
+msgid "Owner"
+msgstr "المالك"
+
+msgid "Permissions"
+msgstr "الصلاحيات"
+
+msgid "Read"
+msgstr "قراءة"
+
+msgid "Write"
+msgstr "كتابة"
+
+msgid "Execute"
+msgstr "تنفيذ"
+
+msgid "Group"
+msgstr "المجموعة"
+
+msgid "Others"
+msgstr "الآخرون"
+
+msgid "%d of %d selected"
+msgstr "تم تحديد %d من %d"
+
+msgid "Loading…"
+msgstr "جارٍ التحميل…"
+
+msgid "This file is in the trash"
+msgstr "هذا الملف في سلة المهملات"
+
+msgid "Restore it first, then open it."
+msgstr "استعده أولًا ثم افتحه."
+
+msgid "Cannot open the file"
+msgstr "تعذّر فتح الملف"
+
+msgid "Trash"
+msgstr "سلة المهملات"
+
+msgid "Invalid name"
+msgstr "اسم غير صالح"
+
+msgid "A name cannot contain “/” or be “.” or “..”."
+msgstr "لا يجوز أن يحتوي الاسم على «/» أو يكون «.» أو «..»."
+
+msgid "New folder"
+msgstr "مجلد جديد"
+
+msgid "New file"
+msgstr "ملف جديد"
+
+msgid "New file.txt"
+msgstr "ملف جديد.txt"
+
+msgid "Cannot create it"
+msgstr "تعذّر الإنشاء"
+
+msgid "Cannot rename"
+msgstr "تعذّرت إعادة التسمية"
+
+msgid "This cannot be undone."
+msgstr "لا يمكن التراجع عن هذا."
+
+msgid "_Delete"
+msgstr "_حذف"
+
+msgid "Cannot open a terminal"
+msgstr "تعذّر فتح الطرفية"
+
+msgid "Always use this application for this type of file"
+msgstr "استخدم هذا البرنامج دائمًا لهذا النوع من الملفات"
+
+msgid "Cannot set the default application"
+msgstr "تعذّر تعيين البرنامج الافتراضي"
+
+msgid "Undo: %s"
+msgstr "تراجع: %s"
+
+msgid "Undo"
+msgstr "تراجع"
+
+msgid "Other application…"
+msgstr "برنامج آخر…"
+
+msgid "Open with"
+msgstr "فتح بواسطة"
+
+msgid "Delete permanently"
+msgstr "حذف نهائي"
+
+msgid "Select all"
+msgstr "تحديد الكل"
+
+msgid "Open"
+msgstr "فتح"
+
+msgid "Cut"
+msgstr "قص"
+
+msgid "Rename…"
+msgstr "إعادة تسمية…"
+
+msgid "New folder…"
+msgstr "مجلد جديد…"
+
+msgid "New file…"
+msgstr "ملف جديد…"
+
+msgid "Paste"
+msgstr "لصق"
+
+msgid "Open terminal here"
+msgstr "فتح طرفية هنا"
+
+msgid "Folder not found"
+msgstr "المجلد غير موجود"
+
+msgid "New tab"
+msgstr "تبويب جديد"
+
+msgid "New window"
+msgstr "نافذة جديدة"
+
+msgid "Show hidden files"
+msgstr "إظهار الملفات المخفية"
+
+msgid "Icon view"
+msgstr "عرض الأيقونات"
+
+msgid "Reload"
+msgstr "إعادة تحميل"
+
+msgid "Menu"
+msgstr "القائمة"
+
+msgid "Back"
+msgstr "رجوع"
+
+msgid "Forward"
+msgstr "تقدّم"
+
+msgid "Parent folder"
+msgstr "المجلد الأعلى"
+
+msgid "Home"
+msgstr "المنزل"
+
+msgid "Filter this folder (Ctrl+F)"
+msgstr "تصفية هذا المجلد (Ctrl+F)"
+
+msgid "%s, %lu item"
+msgid_plural "%s, %lu items"
+msgstr[0] "%s، لا عناصر"
+msgstr[1] "%s، عنصر واحد"
+msgstr[2] "%s، عنصران"
+msgstr[3] "%s، %lu عناصر"
+msgstr[4] "%s، %lu عنصرًا"
+msgstr[5] "%s، %lu عنصر"
+
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] "لا عناصر"
+msgstr[1] "عنصر واحد"
+msgstr[2] "عنصران"
+msgstr[3] "%d عناصر"
+msgstr[4] "%d عنصرًا"
+msgstr[5] "%d عنصر"
+
+msgid "Permanently delete %u item?"
+msgid_plural "Permanently delete %u items?"
+msgstr[0] "حذف %u عنصر نهائيًا؟"
+msgstr[1] "حذف عنصر واحد نهائيًا؟"
+msgstr[2] "حذف عنصرين نهائيًا؟"
+msgstr[3] "حذف %u عناصر نهائيًا؟"
+msgstr[4] "حذف %u عنصرًا نهائيًا؟"
+msgstr[5] "حذف %u عنصر نهائيًا؟"

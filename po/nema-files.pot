@@ -1,0 +1,431 @@
+# SOME DESCRIPTIVE TITLE.
+# Copyright (C) YEAR THE PACKAGE'S COPYRIGHT HOLDER
+# This file is distributed under the same license as the PACKAGE package.
+# FIRST AUTHOR <EMAIL@ADDRESS>, YEAR.
+#
+#, fuzzy
+msgid ""
+msgstr ""
+"Project-Id-Version: PACKAGE VERSION\n"
+"Report-Msgid-Bugs-To: \n"
+"POT-Creation-Date: 2026-12-15 13:53+0200\n"
+"PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
+"Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
+"Language-Team: LANGUAGE <LL@li.org>\n"
+"Language: \n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
+
+#: src/ops.c:75 src/window.c:186
+msgid "Rename"
+msgstr ""
+
+#: src/ops.c:80
+msgid "Create"
+msgstr ""
+
+#: src/ops.c:162
+#, c-format
+msgid "%s (copy)%s"
+msgstr ""
+
+#: src/ops.c:163
+#, c-format
+msgid "%s (copy %d)%s"
+msgstr ""
+
+#: src/ops.c:192
+msgid "Folder"
+msgstr ""
+
+#: src/ops.c:196
+#, c-format
+msgid "%s, modified %s"
+msgstr ""
+
+#: src/ops.c:219
+#, c-format
+msgid "A folder named “%s” already exists here"
+msgstr ""
+
+#: src/ops.c:220
+#, c-format
+msgid "A file named “%s” already exists here"
+msgstr ""
+
+#: src/ops.c:221
+#, c-format
+msgid ""
+"Existing: %s\n"
+"New: %s"
+msgstr ""
+
+#: src/ops.c:222 src/ops.c:631 src/props.c:98 src/window.c:134 src/window.c:216
+msgid "_Cancel"
+msgstr ""
+
+#: src/ops.c:223
+msgid "_Skip"
+msgstr ""
+
+#: src/ops.c:224
+msgid "Keep _both"
+msgstr ""
+
+#: src/ops.c:226
+msgid "_Merge"
+msgstr ""
+
+#: src/ops.c:226
+msgid "_Replace"
+msgstr ""
+
+#: src/ops.c:229
+msgid "Apply to all remaining conflicts"
+msgstr ""
+
+#: src/ops.c:286
+msgid "Special files cannot be copied"
+msgstr ""
+
+#: src/ops.c:290
+msgid "The item no longer exists"
+msgstr ""
+
+#: src/ops.c:314
+msgid "A folder and a file cannot replace each other"
+msgstr ""
+
+#: src/ops.c:406
+msgid "A folder cannot be put inside itself"
+msgstr ""
+
+#: src/ops.c:446 src/ops.c:457
+msgid "The original location is unknown"
+msgstr ""
+
+#: src/ops.c:488
+msgid "The item is no longer in the trash"
+msgstr ""
+
+#: src/ops.c:560
+msgid "failed"
+msgstr ""
+
+#: src/ops.c:569
+#, c-format
+msgid "… and %u more\n"
+msgstr ""
+
+#: src/ops.c:589 src/window.c:467
+msgid "Copy"
+msgstr ""
+
+#: src/ops.c:589
+msgid "Move"
+msgstr ""
+
+#: src/ops.c:589 src/window.c:470
+msgid "Move to trash"
+msgstr ""
+
+#: src/ops.c:589 src/window.c:459
+msgid "Restore"
+msgstr ""
+
+#: src/ops.c:597
+msgid "Some items could not be processed"
+msgstr ""
+
+#: src/ops.c:624
+msgid "Copying"
+msgstr ""
+
+#: src/ops.c:624
+msgid "Moving"
+msgstr ""
+
+#: src/ops.c:624
+msgid "Moving to trash"
+msgstr ""
+
+#: src/ops.c:624
+msgid "Deleting"
+msgstr ""
+
+#: src/ops.c:625
+msgid "Restoring"
+msgstr ""
+
+#: src/ops.c:625
+msgid "Undoing"
+msgstr ""
+
+#: src/props.c:26
+#, c-format
+msgid "%s, %lu item"
+msgid_plural "%s, %lu items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/props.c:71
+msgid "Cannot change the permissions"
+msgstr ""
+
+#: src/props.c:97 src/window.c:484
+msgid "Properties"
+msgstr ""
+
+#: src/props.c:98
+msgid "_Close"
+msgstr ""
+
+#: src/props.c:100 src/window.c:134
+msgid "_OK"
+msgstr ""
+
+#: src/props.c:127 src/view.c:873
+msgid "Name"
+msgstr ""
+
+#: src/props.c:128 src/view.c:875
+msgid "Type"
+msgstr ""
+
+#: src/props.c:130 src/view.c:874
+msgid "Size"
+msgstr ""
+
+#: src/props.c:130
+msgid "Calculating…"
+msgstr ""
+
+#: src/props.c:131
+msgid "Location"
+msgstr ""
+
+#: src/props.c:132 src/view.c:876
+msgid "Modified"
+msgstr ""
+
+#: src/props.c:133
+msgid "Accessed"
+msgstr ""
+
+#: src/props.c:134 src/props.c:151
+msgid "Owner"
+msgstr ""
+
+#: src/props.c:144
+msgid "Permissions"
+msgstr ""
+
+#: src/props.c:150
+msgid "Read"
+msgstr ""
+
+#: src/props.c:150
+msgid "Write"
+msgstr ""
+
+#: src/props.c:150
+msgid "Execute"
+msgstr ""
+
+#: src/props.c:151
+msgid "Group"
+msgstr ""
+
+#: src/props.c:151
+msgid "Others"
+msgstr ""
+
+#: src/view.c:42
+#, c-format
+msgid "%d of %d selected"
+msgstr ""
+
+#: src/view.c:44
+#, c-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/view.c:275
+msgid "Loading…"
+msgstr ""
+
+#: src/view.c:402
+msgid "This file is in the trash"
+msgstr ""
+
+#: src/view.c:402
+msgid "Restore it first, then open it."
+msgstr ""
+
+#: src/view.c:408 src/window.c:265
+msgid "Cannot open the file"
+msgstr ""
+
+#: src/window.c:37
+msgid "Trash"
+msgstr ""
+
+#: src/window.c:150
+msgid "Invalid name"
+msgstr ""
+
+#: src/window.c:150
+msgid "A name cannot contain “/” or be “.” or “..”."
+msgstr ""
+
+#: src/window.c:158
+msgid "New folder"
+msgstr ""
+
+#: src/window.c:158
+msgid "New file"
+msgstr ""
+
+#: src/window.c:158
+msgid "New file.txt"
+msgstr ""
+
+#: src/window.c:174
+msgid "Cannot create it"
+msgstr ""
+
+#: src/window.c:193
+msgid "Cannot rename"
+msgstr ""
+
+#: src/window.c:214
+#, c-format
+msgid "Permanently delete %u item?"
+msgid_plural "Permanently delete %u items?"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/window.c:215
+msgid "This cannot be undone."
+msgstr ""
+
+#: src/window.c:216
+msgid "_Delete"
+msgstr ""
+
+#: src/window.c:243
+msgid "Cannot open a terminal"
+msgstr ""
+
+#: src/window.c:277
+msgid "Always use this application for this type of file"
+msgstr ""
+
+#: src/window.c:286
+msgid "Cannot set the default application"
+msgstr ""
+
+#: src/window.c:393
+#, c-format
+msgid "Undo: %s"
+msgstr ""
+
+#: src/window.c:393 src/window.c:654
+msgid "Undo"
+msgstr ""
+
+#: src/window.c:423
+msgid "Other application…"
+msgstr ""
+
+#: src/window.c:425
+msgid "Open with"
+msgstr ""
+
+#: src/window.c:460 src/window.c:471
+msgid "Delete permanently"
+msgstr ""
+
+#: src/window.c:461 src/window.c:480
+msgid "Select all"
+msgstr ""
+
+#: src/window.c:463
+msgid "Open"
+msgstr ""
+
+#: src/window.c:466
+msgid "Cut"
+msgstr ""
+
+#: src/window.c:468
+msgid "Rename…"
+msgstr ""
+
+#: src/window.c:473
+msgid "New folder…"
+msgstr ""
+
+#: src/window.c:474
+msgid "New file…"
+msgstr ""
+
+#: src/window.c:476
+msgid "Paste"
+msgstr ""
+
+#: src/window.c:481
+msgid "Open terminal here"
+msgstr ""
+
+#: src/window.c:544
+msgid "Folder not found"
+msgstr ""
+
+#: src/window.c:656
+msgid "New tab"
+msgstr ""
+
+#: src/window.c:657
+msgid "New window"
+msgstr ""
+
+#: src/window.c:659
+msgid "Show hidden files"
+msgstr ""
+
+#: src/window.c:660 src/window.c:751
+msgid "Icon view"
+msgstr ""
+
+#: src/window.c:661
+msgid "Reload"
+msgstr ""
+
+#: src/window.c:668
+msgid "Menu"
+msgstr ""
+
+#: src/window.c:729
+msgid "Back"
+msgstr ""
+
+#: src/window.c:730
+msgid "Forward"
+msgstr ""
+
+#: src/window.c:731
+msgid "Parent folder"
+msgstr ""
+
+#: src/window.c:737
+msgid "Home"
+msgstr ""
+
+#: src/window.c:755
+msgid "Filter this folder (Ctrl+F)"
+msgstr ""

@@ -1,17 +1,45 @@
 #pragma once
 #include <gtk/gtk.h>
+#include <glib/gi18n.h>
+#include <string.h>
 
-#define NF_VERSION "0.1.0"
+#define NF_VERSION "0.2.0"
+
+/* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
+typedef struct {
+    int      width, height, sidebar;
+    gboolean maximized, hidden, icons, sort_desc;
+    char    *sort;                 /* name, size, type or modified */
+} NfSettings;
+
+NfSettings *nf_settings(void);
+void        nf_settings_load(void);
+void        nf_settings_save(void);
 
 /* ---- file operations (ops.c) ---- */
-typedef enum { NF_COPY, NF_MOVE, NF_TRASH, NF_DELETE, NF_RESTORE } NfOpKind;
+typedef enum { NF_COPY, NF_MOVE, NF_TRASH, NF_DELETE, NF_RESTORE, NF_UNDO } NfOpKind;
+
+/* what the user chose when a name already exists */
+typedef enum { NF_C_SKIP, NF_C_BOTH, NF_C_REPLACE, NF_C_CANCEL } NfConflict;
 
 /* files: list of GFile* (copied). dest is used by NF_COPY and NF_MOVE only. */
-void     nf_ops_start(GtkWindow *parent, NfOpKind kind, GList *files, GFile *dest);
+void nf_ops_start(GtkWindow *parent, NfOpKind kind, GList *files, GFile *dest);
+
+/* undo: the last copy, move, trash, restore, rename or create */
+void        nf_ops_undo(GtkWindow *parent);
+const char *nf_undo_label(void);                 /* NULL when there is nothing to undo */
+void        nf_undo_push_rename(GFile *renamed, GFile *original);
+void        nf_undo_push_created(GFile *created);
+
+/* tests only: answers conflicts without a dialog */
+extern int (*nf_conflict_hook)(GFile *src, GFile *dst, gboolean *apply_all);
 
 /* ---- clipboard (clipboard.c) ---- */
 void nf_clipboard_set(GList *files, gboolean cut);
 void nf_clipboard_paste(GtkWindow *parent, GFile *dest);
+
+/* ---- properties dialog (props.c) ---- */
+void nf_properties(GtkWindow *parent, GFile *file);
 
 /* ---- one tab (view.c) ---- */
 typedef struct _NfView NfView;
@@ -35,6 +63,8 @@ GList     *nf_view_selected(NfView *v);          /* GFile*, free with g_object_u
 void       nf_view_select_all(NfView *v);
 void       nf_view_open_selected(NfView *v);
 void       nf_view_focus(NfView *v);
+/* the action a drop would do: move by default, copy while Ctrl is held (0 = nothing possible) */
+GdkDragAction nf_drag_action(GtkWidget *w, GdkDragContext *ctx);
 
 /* ---- window actions used by the views (window.c) ---- */
 void nf_window_new(GtkApplication *app, GFile *dir);

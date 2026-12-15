@@ -1,6 +1,6 @@
 #include "nema-files.h"
 
-enum { C_ICON, C_NAME, C_SIZE_TEXT, C_TYPE, C_TIME_TEXT, C_SIZE, C_TIME, C_ISDIR, C_FILE, N_COLS };
+enum { C_ICON, C_NAME, C_SIZE_TEXT, C_TYPE, C_TIME_TEXT, C_SIZE, C_TIME, C_ISDIR, C_FILE, C_THUMB, N_COLS };
 
 #define ATTRS "standard::name,standard::display-name,standard::type,standard::size,standard::icon," \
               "standard::content-type,standard::is-hidden,standard::is-backup,standard::target-uri,time::modified"
@@ -16,6 +16,10 @@ struct _NfView {
     guint         reload_id;
     gboolean      hidden, use_icons, clearing;
     char         *needle;
+    guint         scroll_id;      /* autoscroll while dragging near an edge */
+    int           drag_y;
+    GtkWidget    *drag_w;
+    guint         thumbs;         /* thumbnails requested for this folder */
     GHashTable   *reselect;
     char          status[160];
     NfViewNotify  changed;
@@ -35,9 +39,9 @@ static void update_status(NfView *v)
     int n = g_list_length(sel);
     g_list_free_full(sel, g_object_unref);
     if (n)
-        g_snprintf(v->status, sizeof v->status, "%d of %d selected", n, items);
+        g_snprintf(v->status, sizeof v->status, _("%d of %d selected"), n, items);
     else
-        g_snprintf(v->status, sizeof v->status, "%d items", items);
+        g_snprintf(v->status, sizeof v->status, ngettext("%d item", "%d items", items), items);
     notify(v);
 }
 
@@ -71,6 +75,92 @@ static void load_free(Load *l)
     g_free(l);
 }
 
+
+/* ---- thumbnails: images are decoded in two background threads ---- */
+#define NF_THUMB_SIZE 64
+#define NF_THUMB_MAX  1000                 /* per folder, to keep memory in check */
+#define NF_THUMB_FILE (40 * 1024 * 1024)   /* bigger files only get the type icon */
+
+typedef struct {
+    NfView              *v;
+    GCancellable        *cancel;
+    GFile               *file;
+    GtkTreeRowReference *ref;
+    GdkPixbuf           *pixbuf;
+} Thumb;
+
+static gboolean thumb_done(gpointer data)
+{
+    Thumb *t = data;
+    /* a cancelled job belongs to a folder that was left or a view that was closed */
+    if (!g_cancellable_is_cancelled(t->cancel) && t->pixbuf) {
+        GtkTreePath *p = gtk_tree_row_reference_get_path(t->ref);
+        GtkTreeIter it;
+        if (p && gtk_tree_model_get_iter(GTK_TREE_MODEL(t->v->store), &it, p))
+            gtk_list_store_set(t->v->store, &it, C_THUMB, t->pixbuf, -1);
+        if (p)
+            gtk_tree_path_free(p);
+    }
+    gtk_tree_row_reference_free(t->ref);
+    g_clear_object(&t->pixbuf);
+    g_object_unref(t->file);
+    g_object_unref(t->cancel);
+    g_free(t);
+    return G_SOURCE_REMOVE;
+}
+
+static void thumb_worker(gpointer data, gpointer user)
+{
+    (void)user;
+    Thumb *t = data;
+    if (!g_cancellable_is_cancelled(t->cancel)) {
+        GFileInputStream *in = g_file_read(t->file, t->cancel, NULL);
+        if (in) {
+            GdkPixbuf *p = gdk_pixbuf_new_from_stream_at_scale(G_INPUT_STREAM(in), NF_THUMB_SIZE, NF_THUMB_SIZE,
+                                                               TRUE, t->cancel, NULL);
+            g_object_unref(in);
+            if (p) {
+                t->pixbuf = gdk_pixbuf_apply_embedded_orientation(p);
+                g_object_unref(p);
+            }
+        }
+    }
+    g_idle_add(thumb_done, t);
+}
+
+static void thumb_request(NfView *v, GtkTreeIter *it, GFile *file)
+{
+    static GThreadPool *pool;
+    if (v->thumbs >= NF_THUMB_MAX)
+        return;
+    v->thumbs++;
+    if (!pool)
+        pool = g_thread_pool_new(thumb_worker, NULL, 2, FALSE, NULL);
+    GtkTreePath *p = gtk_tree_model_get_path(GTK_TREE_MODEL(v->store), it);
+    Thumb *t = g_new0(Thumb, 1);
+    t->v = v;
+    t->cancel = g_object_ref(v->cancel);
+    t->file = g_object_ref(file);
+    t->ref = gtk_tree_row_reference_new(GTK_TREE_MODEL(v->store), p);
+    gtk_tree_path_free(p);
+    g_thread_pool_push(pool, t, NULL);
+}
+
+/* the icon view shows the thumbnail when there is one, the type icon otherwise */
+static void icon_data(GtkCellLayout *layout, GtkCellRenderer *cell, GtkTreeModel *m, GtkTreeIter *it, gpointer data)
+{
+    (void)layout; (void)data;
+    GdkPixbuf *thumb = NULL;
+    GIcon *icon = NULL;
+    gtk_tree_model_get(m, it, C_THUMB, &thumb, C_ICON, &icon, -1);
+    if (thumb)
+        g_object_set(cell, "pixbuf", thumb, NULL);
+    else
+        g_object_set(cell, "gicon", icon, NULL);
+    g_clear_object(&thumb);
+    g_clear_object(&icon);
+}
+
 static void add_row(NfView *v, GFileInfo *info)
 {
     gboolean hidden = g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN)
@@ -95,10 +185,14 @@ static void add_row(NfView *v, GFileInfo *info)
         g_file_info_get_file_type(info) == G_FILE_TYPE_SHORTCUT)
         is_dir = TRUE;
 
-    gtk_list_store_insert_with_values(v->store, NULL, -1,
+    GtkTreeIter row;
+    gtk_list_store_append(v->store, &row);
+    gtk_list_store_set(v->store, &row,
         C_ICON, g_file_info_get_icon(info), C_NAME, g_file_info_get_display_name(info),
         C_SIZE_TEXT, size_text, C_TYPE, type, C_TIME_TEXT, time_text,
         C_SIZE, (gint64)size, C_TIME, mtime, C_ISDIR, is_dir, C_FILE, file, -1);
+    if (!is_dir && ctype && g_str_has_prefix(ctype, "image/") && (guint64)size < NF_THUMB_FILE)
+        thumb_request(v, &row, file);
 
     g_object_unref(file);
     if (dt)
@@ -178,7 +272,8 @@ static void load(NfView *v)
     detach(v);
     gtk_list_store_clear(v->store);
     attach(v);
-    g_strlcpy(v->status, "Loading…", sizeof v->status);
+    g_strlcpy(v->status, _("Loading…"), sizeof v->status);
+    v->thumbs = 0;
     Load *l = g_new0(Load, 1);
     l->v = v;
     l->cancel = g_object_ref(v->cancel);
@@ -304,13 +399,13 @@ static void open_file(NfView *v, GFile *file, gboolean is_dir)
     }
     GtkWindow *win = GTK_WINDOW(gtk_widget_get_toplevel(v->stack));
     if (g_file_has_uri_scheme(file, "trash")) {
-        nf_error(win, "This file is in the trash", "Restore it first, then open it.");
+        nf_error(win, _("This file is in the trash"), _("Restore it first, then open it."));
         return;
     }
     char *uri = g_file_get_uri(file);
     GError *error = NULL;
     if (!gtk_show_uri_on_window(win, uri, GDK_CURRENT_TIME, &error)) {
-        nf_error(win, "Cannot open the file", error->message);
+        nf_error(win, _("Cannot open the file"), error->message);
         g_clear_error(&error);
     }
     g_free(uri);
@@ -358,6 +453,21 @@ static void on_item_activated(GtkIconView *i, GtkTreePath *p, NfView *v)
 /* right click selects and opens the menu, middle click opens a folder in a tab */
 static gboolean on_button(GtkWidget *w, GdkEventButton *e, NfView *v)
 {
+    /* pressing on an unselected row selects it first, so that dragging moves that row
+     * instead of starting a rubber band */
+    if (e->type == GDK_BUTTON_PRESS && e->button == 1 && w == v->tree && !(e->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK))
+        && e->window == gtk_tree_view_get_bin_window(GTK_TREE_VIEW(w))) {
+        GtkTreePath *under = NULL;
+        if (gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), e->x, e->y, &under, NULL, NULL, NULL)) {
+            GtkTreeSelection *s = gtk_tree_view_get_selection(GTK_TREE_VIEW(w));
+            if (!gtk_tree_selection_path_is_selected(s, under)) {
+                gtk_tree_selection_unselect_all(s);
+                gtk_tree_selection_select_path(s, under);
+            }
+            gtk_tree_path_free(under);
+        }
+        return FALSE;
+    }
     if (e->type != GDK_BUTTON_PRESS || (e->button != 2 && e->button != 3))
         return FALSE;
     GtkTreePath *path = NULL;
@@ -454,6 +564,20 @@ static int compare(GtkTreeModel *m, GtkTreeIter *a, GtkTreeIter *b, gpointer dat
     return result;
 }
 
+static void on_sort_changed(GtkTreeSortable *sortable, NfView *v)
+{
+    (void)v;
+    int col;
+    GtkSortType order;
+    if (!gtk_tree_sortable_get_sort_column_id(sortable, &col, &order))
+        return;
+    NfSettings *cfg = nf_settings();
+    g_free(cfg->sort);
+    cfg->sort = g_strdup(col == C_SIZE ? "size" : col == C_TYPE ? "type" : col == C_TIME ? "modified" : "name");
+    cfg->sort_desc = order == GTK_SORT_DESCENDING;
+    nf_settings_save();
+}
+
 static void add_column(NfView *v, const char *title, int text_col, int sort_col, gboolean expand)
 {
     GtkTreeViewColumn *c = gtk_tree_view_column_new();
@@ -474,9 +598,221 @@ static void add_column(NfView *v, const char *title, int text_col, int sort_col,
     gtk_tree_view_append_column(GTK_TREE_VIEW(v->tree), c);
 }
 
+
+/* ---- drag and drop ----
+ * Dragging out: the selected files leave as a text/uri-list.
+ * Dropping in: onto a folder (row or icon) the files go into that folder, anywhere
+ * else into the folder being shown. Move is the default, Ctrl asks for copy. */
+static const GtkTargetEntry dnd_targets[] = { { (char *)"text/uri-list", 0, 0 } };
+
+static void on_drag_data_get(GtkWidget *w, GdkDragContext *ctx, GtkSelectionData *sel, guint info, guint time, NfView *v)
+{
+    (void)w; (void)ctx; (void)info; (void)time;
+    GList *files = nf_view_selected(v);
+    if (!files)
+        return;
+    char **uris = g_new0(char *, g_list_length(files) + 1);
+    int i = 0;
+    for (GList *l = files; l; l = l->next)
+        uris[i++] = g_file_get_uri(l->data);
+    gtk_selection_data_set_uris(sel, uris);
+    g_strfreev(uris);
+    g_list_free_full(files, g_object_unref);
+}
+
+/* the rows are not removed from here: the operation itself does the work */
+static void on_drag_data_delete(GtkWidget *w, GdkDragContext *ctx, gpointer data)
+{
+    (void)ctx; (void)data;
+    g_signal_stop_emission_by_name(w, "drag-data-delete");
+}
+
+static gboolean row_selected(NfView *v, GtkWidget *w, GtkTreePath *p)
+{
+    return w == v->tree ? gtk_tree_selection_path_is_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(w)), p)
+                        : gtk_icon_view_path_is_selected(GTK_ICON_VIEW(w), p);
+}
+
+static void drop_highlight(NfView *v, GtkTreePath *row)
+{
+    gtk_tree_view_set_drag_dest_row(GTK_TREE_VIEW(v->tree), row, GTK_TREE_VIEW_DROP_INTO_OR_BEFORE);
+    gtk_icon_view_set_drag_dest_item(GTK_ICON_VIEW(v->icons), row, GTK_ICON_VIEW_DROP_INTO);
+}
+
+/* the folder a drop at x,y would go to (new reference), or NULL if nothing may be dropped there */
+static GFile *drop_target(NfView *v, GtkWidget *w, GdkDragContext *ctx, int x, int y, GtkTreePath **row_out)
+{
+    GtkTreePath *row = NULL;
+    GtkTreeViewDropPosition tpos;
+    GtkIconViewDropPosition ipos;
+    if (w == v->tree)
+        gtk_tree_view_get_dest_row_at_pos(GTK_TREE_VIEW(w), x, y, &row, &tpos);
+    else
+        gtk_icon_view_get_dest_item_at_pos(GTK_ICON_VIEW(w), x, y, &row, &ipos);
+
+    gboolean from_here = gtk_drag_get_source_widget(ctx) == w;
+    GFile *target = NULL;
+    if (row && !(from_here && row_selected(v, w, row))) {
+        GtkTreeIter it;
+        gboolean is_dir = FALSE;
+        GFile *f = NULL;
+        if (gtk_tree_model_get_iter(v->sort, &it, row)) {
+            gtk_tree_model_get(v->sort, &it, C_ISDIR, &is_dir, C_FILE, &f, -1);
+            if (is_dir)
+                target = f;
+            else
+                g_clear_object(&f);
+        }
+    }
+    if (!target) {
+        if (row) {
+            gtk_tree_path_free(row);
+            row = NULL;
+        }
+        /* dropping on the empty part of the folder the files came from changes nothing */
+        if (!from_here)
+            target = g_object_ref(v->dir);
+    }
+    if (target && g_file_has_uri_scheme(target, "trash")) /* the sidebar's Trash is the way to trash things */
+        g_clear_object(&target);
+    if (row_out)
+        *row_out = target ? row : NULL;
+    else if (row)
+        gtk_tree_path_free(row);
+    if (!target && row_out && row)
+        gtk_tree_path_free(row);
+    return target;
+}
+
+static gboolean autoscroll(gpointer data)
+{
+    NfView *v = data;
+    GtkWidget *w = v->drag_w;
+    if (!w) {
+        v->scroll_id = 0;
+        return G_SOURCE_REMOVE;
+    }
+    int top = (w == v->tree ? 25 : 0) + 36, h = gtk_widget_get_allocated_height(w);
+    GtkAdjustment *adj = gtk_scrollable_get_vadjustment(GTK_SCROLLABLE(w));
+    double step = 0;
+    if (v->drag_y < top)
+        step = -(double)(top - v->drag_y) / 2 - 4;
+    else if (v->drag_y > h - 36)
+        step = (double)(v->drag_y - (h - 36)) / 2 + 4;
+    if (step == 0) {
+        v->scroll_id = 0;
+        return G_SOURCE_REMOVE;
+    }
+    gtk_adjustment_set_value(adj, CLAMP(gtk_adjustment_get_value(adj) + step, gtk_adjustment_get_lower(adj),
+                             gtk_adjustment_get_upper(adj) - gtk_adjustment_get_page_size(adj)));
+    return G_SOURCE_CONTINUE;
+}
+
+static void stop_autoscroll(NfView *v)
+{
+    v->drag_w = NULL;
+    if (v->scroll_id) {
+        g_source_remove(v->scroll_id);
+        v->scroll_id = 0;
+    }
+}
+
+GdkDragAction nf_drag_action(GtkWidget *w, GdkDragContext *ctx)
+{
+    GdkDragAction avail = gdk_drag_context_get_actions(ctx);
+    GdkModifierType mods = 0;
+    GdkSeat *seat = gdk_display_get_default_seat(gtk_widget_get_display(w));
+    gdk_window_get_device_position(gtk_widget_get_window(w), gdk_seat_get_pointer(seat), NULL, NULL, &mods);
+    if ((mods & GDK_CONTROL_MASK) && (avail & GDK_ACTION_COPY))
+        return GDK_ACTION_COPY;
+    if (avail & GDK_ACTION_MOVE)
+        return GDK_ACTION_MOVE;
+    return avail & GDK_ACTION_COPY ? GDK_ACTION_COPY : 0;
+}
+
+static gboolean on_drag_motion(GtkWidget *w, GdkDragContext *ctx, int x, int y, guint time, NfView *v)
+{
+    GtkTreePath *row = NULL;
+    GFile *target = drop_target(v, w, ctx, x, y, &row);
+
+    GdkDragAction act = nf_drag_action(w, ctx);
+    if (!target)
+        act = 0;
+    gdk_drag_status(ctx, act, time);
+    drop_highlight(v, act ? row : NULL);
+    if (row)
+        gtk_tree_path_free(row);
+    g_clear_object(&target);
+
+    v->drag_w = w;
+    v->drag_y = y;
+    if (!v->scroll_id)
+        v->scroll_id = g_timeout_add(40, autoscroll, v);
+    return TRUE;
+}
+
+static void on_drag_leave(GtkWidget *w, GdkDragContext *ctx, guint time, NfView *v)
+{
+    (void)w; (void)ctx; (void)time;
+    drop_highlight(v, NULL);
+    stop_autoscroll(v);
+}
+
+static gboolean on_drag_drop(GtkWidget *w, GdkDragContext *ctx, int x, int y, guint time, NfView *v)
+{
+    (void)x; (void)y; (void)v;
+    gtk_drag_get_data(w, ctx, gdk_atom_intern_static_string("text/uri-list"), time);
+    return TRUE;
+}
+
+static void on_drag_data_received(GtkWidget *w, GdkDragContext *ctx, int x, int y, GtkSelectionData *sel,
+                                  guint info, guint time, NfView *v)
+{
+    (void)info;
+    g_signal_stop_emission_by_name(w, "drag-data-received"); /* the stock handler would finish the drag again */
+    drop_highlight(v, NULL);
+    stop_autoscroll(v);
+
+    GdkDragAction act = gdk_drag_context_get_selected_action(ctx);
+    GFile *dest = drop_target(v, w, ctx, x, y, NULL);
+    char **uris = gtk_selection_data_get_uris(sel);
+    gboolean ok = FALSE;
+    if (uris && dest && (act & (GDK_ACTION_COPY | GDK_ACTION_MOVE))) {
+        GList *files = NULL;
+        for (int i = 0; uris[i]; i++)
+            files = g_list_prepend(files, g_file_new_for_uri(uris[i]));
+        files = g_list_reverse(files);
+        nf_ops_start(GTK_WINDOW(gtk_widget_get_toplevel(v->stack)),
+                     act & GDK_ACTION_MOVE ? NF_MOVE : NF_COPY, files, dest);
+        g_list_free_full(files, g_object_unref);
+        ok = TRUE;
+    }
+    g_strfreev(uris);
+    g_clear_object(&dest);
+    gtk_drag_finish(ctx, ok, FALSE, time); /* never "delete": moving is done by the operation */
+}
+
+static void dnd_setup(NfView *v)
+{
+    const GdkDragAction actions = GDK_ACTION_COPY | GDK_ACTION_MOVE;
+    gtk_tree_view_enable_model_drag_source(GTK_TREE_VIEW(v->tree), GDK_BUTTON1_MASK, dnd_targets, 1, actions);
+    gtk_icon_view_enable_model_drag_source(GTK_ICON_VIEW(v->icons), GDK_BUTTON1_MASK, dnd_targets, 1, actions);
+    GtkWidget *views[] = { v->tree, v->icons };
+    for (int i = 0; i < 2; i++) {
+        gtk_drag_dest_set(views[i], 0, dnd_targets, 1, actions);
+        g_signal_connect(views[i], "drag-data-get", G_CALLBACK(on_drag_data_get), v);
+        g_signal_connect(views[i], "drag-data-delete", G_CALLBACK(on_drag_data_delete), v);
+        g_signal_connect(views[i], "drag-motion", G_CALLBACK(on_drag_motion), v);
+        g_signal_connect(views[i], "drag-leave", G_CALLBACK(on_drag_leave), v);
+        g_signal_connect(views[i], "drag-drop", G_CALLBACK(on_drag_drop), v);
+        g_signal_connect(views[i], "drag-data-received", G_CALLBACK(on_drag_data_received), v);
+    }
+}
+
 static void on_destroy(GtkWidget *w, NfView *v)
 {
     (void)w;
+    stop_autoscroll(v);
     g_cancellable_cancel(v->cancel);
     g_clear_object(&v->cancel);
     if (v->monitor) {
@@ -487,6 +823,8 @@ static void on_destroy(GtkWidget *w, NfView *v)
         g_source_remove(v->reload_id);
     g_signal_handlers_disconnect_by_data(gtk_tree_view_get_selection(GTK_TREE_VIEW(v->tree)), v);
     g_signal_handlers_disconnect_by_data(v->icons, v);
+    g_signal_handlers_disconnect_by_data(v->tree, v);
+    g_signal_handlers_disconnect_by_data(v->sort, v);
     g_clear_object(&v->sort);
     g_clear_object(&v->filter);
     g_clear_object(&v->store);
@@ -511,7 +849,7 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
     v->changed = changed;
     v->data = data;
     v->store = gtk_list_store_new(N_COLS, G_TYPE_ICON, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
-                                  G_TYPE_STRING, G_TYPE_INT64, G_TYPE_INT64, G_TYPE_BOOLEAN, G_TYPE_FILE);
+                                  G_TYPE_STRING, G_TYPE_INT64, G_TYPE_INT64, G_TYPE_BOOLEAN, G_TYPE_FILE, GDK_TYPE_PIXBUF);
     v->filter = gtk_tree_model_filter_new(GTK_TREE_MODEL(v->store), NULL);
     gtk_tree_model_filter_set_visible_func(GTK_TREE_MODEL_FILTER(v->filter), visible, v, NULL);
     v->sort = gtk_tree_model_sort_new_with_model(v->filter);
@@ -522,13 +860,20 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
         key->col = cols[i];
         gtk_tree_sortable_set_sort_func(GTK_TREE_SORTABLE(v->sort), cols[i], compare, key, g_free);
     }
-    gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(v->sort), C_NAME, GTK_SORT_ASCENDING);
+    {   /* the order the person chose last time */
+        NfSettings *cfg = nf_settings();
+        int col = !strcmp(cfg->sort, "size") ? C_SIZE : !strcmp(cfg->sort, "type") ? C_TYPE
+                : !strcmp(cfg->sort, "modified") ? C_TIME : C_NAME;
+        gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(v->sort), col,
+                                             cfg->sort_desc ? GTK_SORT_DESCENDING : GTK_SORT_ASCENDING);
+        g_signal_connect(v->sort, "sort-column-changed", G_CALLBACK(on_sort_changed), v);
+    }
 
     v->tree = gtk_tree_view_new_with_model(v->sort);
-    add_column(v, "Name", C_NAME, C_NAME, TRUE);
-    add_column(v, "Size", C_SIZE_TEXT, C_SIZE, FALSE);
-    add_column(v, "Type", C_TYPE, C_TYPE, FALSE);
-    add_column(v, "Modified", C_TIME_TEXT, C_TIME, FALSE);
+    add_column(v, _("Name"), C_NAME, C_NAME, TRUE);
+    add_column(v, _("Size"), C_SIZE_TEXT, C_SIZE, FALSE);
+    add_column(v, _("Type"), C_TYPE, C_TYPE, FALSE);
+    add_column(v, _("Modified"), C_TIME_TEXT, C_TIME, FALSE);
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(v->tree), TRUE);
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(v->tree), C_NAME);
     gtk_tree_view_set_rubber_banding(GTK_TREE_VIEW(v->tree), TRUE);
@@ -540,7 +885,7 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
     GtkCellRenderer *pix = gtk_cell_renderer_pixbuf_new();
     g_object_set(pix, "stock-size", GTK_ICON_SIZE_DIALOG, NULL);
     gtk_cell_layout_pack_start(layout, pix, FALSE);
-    gtk_cell_layout_add_attribute(layout, pix, "gicon", C_ICON);
+    gtk_cell_layout_set_cell_data_func(layout, pix, icon_data, NULL, NULL);
     GtkCellRenderer *label = gtk_cell_renderer_text_new();
     g_object_set(label, "wrap-mode", PANGO_WRAP_WORD_CHAR, "wrap-width", 100,
                  "alignment", PANGO_ALIGN_CENTER, "xalign", 0.5, NULL);
@@ -562,6 +907,7 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
     g_signal_connect(sel, "changed", G_CALLBACK(on_selection), v);
     g_signal_connect(v->icons, "selection-changed", G_CALLBACK(on_selection), v);
     g_signal_connect(v->stack, "destroy", G_CALLBACK(on_destroy), v);
+    dnd_setup(v);
     gtk_widget_show_all(v->stack);
 
     v->dir = g_object_ref(dir);

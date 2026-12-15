@@ -3,6 +3,7 @@ Type=Application
 Name=Nema Files
 Name[ar]=ملفات نيما
 Comment=Browse and manage files
+Comment[ar]=تصفح الملفات وإدارتها
 Exec=nema-files %U
 Icon=system-file-manager
 Terminal=false
