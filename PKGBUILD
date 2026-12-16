@@ -1,6 +1,6 @@
 # Maintainer: Helwan Linux
 pkgname=nema-files
-pkgver=0.3.0
+pkgver=0.3.1
 pkgrel=1
 pkgdesc="Nema Files: the file manager of Nema Desktop"
 arch=('x86_64')

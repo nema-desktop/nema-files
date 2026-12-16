@@ -1,4 +1,4 @@
-# Nema Files 0.3.0
+# Nema Files 0.3.1
 
 The file manager of Nema Desktop. C + GTK3.
 

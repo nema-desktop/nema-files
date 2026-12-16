@@ -22,6 +22,8 @@ struct _NfView {
     guint         thumbs;         /* thumbnails requested for this folder */
     GHashTable   *reselect;
     gboolean      searching, search_limited;
+    GList        *saved;               /* icon view: the selection before a press, put back afterwards */
+    gboolean      keep_sel, dragged;   /* a press on a selected row must not drop the other selected rows */
     char         *free_text;      /* free space of the disk this folder is on */
     char          status[200];
     NfViewNotify  changed;
@@ -684,6 +686,68 @@ static void on_item_activated(GtkIconView *i, GtkTreePath *p, NfView *v)
 }
 
 /* right click selects and opens the menu, middle click opens a folder in a tab */
+/* while the button is down on a selected row, GTK must not change the selection: the person may be
+ * starting to drag the whole selection. A plain click (no drag) selects just that row on release. */
+static gboolean sel_allowed(GtkTreeSelection *s, GtkTreeModel *m, GtkTreePath *p, gboolean now, gpointer data)
+{
+    (void)s; (void)m; (void)p; (void)now;
+    return !((NfView *)data)->keep_sel;
+}
+
+static gboolean on_release(GtkWidget *w, GdkEventButton *e, NfView *v)
+{
+    if (!v->keep_sel)
+        return FALSE;
+    v->keep_sel = FALSE;
+    if (!v->dragged && e->button == 1) {       /* it was a click, not a drag */
+        if (w == v->tree) {
+            GtkTreePath *under = NULL;
+            GtkTreeSelection *s = gtk_tree_view_get_selection(GTK_TREE_VIEW(w));
+            if (gtk_tree_view_get_path_at_pos(GTK_TREE_VIEW(w), e->x, e->y, &under, NULL, NULL, NULL)) {
+                gtk_tree_selection_unselect_all(s);
+                gtk_tree_selection_select_path(s, under);
+                gtk_tree_view_set_cursor(GTK_TREE_VIEW(w), under, NULL, FALSE);
+                gtk_tree_path_free(under);
+            }
+        } else {
+            GtkTreePath *under = gtk_icon_view_get_path_at_pos(GTK_ICON_VIEW(w), e->x, e->y);
+            if (under) {
+                gtk_icon_view_unselect_all(GTK_ICON_VIEW(w));
+                gtk_icon_view_select_path(GTK_ICON_VIEW(w), under);
+                gtk_tree_path_free(under);
+            }
+        }
+    }
+    return FALSE;
+}
+
+/* icon view: GTK drops the other items while handling the press (and then stops the signal, so
+ * there is no "after" handler); put them back as soon as the press has been processed */
+static gboolean restore_icon_selection(gpointer data)
+{
+    NfView *v = data;
+    if (v->saved) {
+        for (GList *l = v->saved; l; l = l->next)
+            gtk_icon_view_select_path(GTK_ICON_VIEW(v->icons), l->data);
+        g_list_free_full(v->saved, (GDestroyNotify)gtk_tree_path_free);
+        v->saved = NULL;
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void on_drag_begin_flag(GtkWidget *w, GdkDragContext *ctx, NfView *v)
+{
+    (void)w; (void)ctx;
+    v->dragged = TRUE;
+}
+
+static void on_drag_end_flag(GtkWidget *w, GdkDragContext *ctx, NfView *v)
+{
+    (void)w; (void)ctx;
+    v->dragged = FALSE;
+    v->keep_sel = FALSE;
+}
+
 static gboolean on_button(GtkWidget *w, GdkEventButton *e, NfView *v)
 {
     /* pressing on an unselected row selects it first, so that dragging moves that row
@@ -696,9 +760,30 @@ static gboolean on_button(GtkWidget *w, GdkEventButton *e, NfView *v)
             if (!gtk_tree_selection_path_is_selected(s, under)) {
                 gtk_tree_selection_unselect_all(s);
                 gtk_tree_selection_select_path(s, under);
+            } else if (gtk_tree_selection_count_selected_rows(s) > 1) {
+                v->keep_sel = TRUE;      /* released below, in on_release or at the end of a drag */
+                v->dragged = FALSE;
             }
             gtk_tree_path_free(under);
         }
+        return FALSE;
+    }
+    if (e->type == GDK_BUTTON_PRESS && e->button == 1 && w == v->icons && !(e->state & (GDK_CONTROL_MASK | GDK_SHIFT_MASK))) {
+        GtkTreePath *under = gtk_icon_view_get_path_at_pos(GTK_ICON_VIEW(w), e->x, e->y);
+        if (under && gtk_icon_view_path_is_selected(GTK_ICON_VIEW(w), under)) {
+            GList *sel = gtk_icon_view_get_selected_items(GTK_ICON_VIEW(w));
+            if (sel && sel->next) {
+                g_list_free_full(v->saved, (GDestroyNotify)gtk_tree_path_free);
+                v->saved = sel;
+                g_idle_add_full(G_PRIORITY_HIGH, restore_icon_selection, v, NULL);
+                v->keep_sel = TRUE;
+                v->dragged = FALSE;
+                sel = NULL;
+            }
+            g_list_free_full(sel, (GDestroyNotify)gtk_tree_path_free);
+        }
+        if (under)
+            gtk_tree_path_free(under);
         return FALSE;
     }
     if (e->type != GDK_BUTTON_PRESS || (e->button != 2 && e->button != 3))
@@ -1065,6 +1150,7 @@ static void on_destroy(GtkWidget *w, NfView *v)
     g_list_free_full(v->back, g_object_unref);
     g_list_free_full(v->forward, g_object_unref);
     g_clear_pointer(&v->reselect, g_hash_table_destroy);
+    g_list_free_full(v->saved, (GDestroyNotify)gtk_tree_path_free);
     g_free(v->needle);
     g_free(v->free_text);
     g_free(v);
@@ -1113,6 +1199,7 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
     gtk_tree_view_set_rubber_banding(GTK_TREE_VIEW(v->tree), TRUE);
     GtkTreeSelection *sel = gtk_tree_view_get_selection(GTK_TREE_VIEW(v->tree));
     gtk_tree_selection_set_mode(sel, GTK_SELECTION_MULTIPLE);
+    gtk_tree_selection_set_select_function(sel, sel_allowed, v, NULL);
 
     v->icons = gtk_icon_view_new_with_model(v->sort);
     GtkCellLayout *layout = GTK_CELL_LAYOUT(v->icons);
@@ -1135,6 +1222,9 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
         gtk_container_add(GTK_CONTAINER(scroll), pages[i]);
         gtk_stack_add_named(GTK_STACK(v->stack), scroll, i ? "icons" : "list");
         g_signal_connect(pages[i], "button-press-event", G_CALLBACK(on_button), v);
+        g_signal_connect(pages[i], "button-release-event", G_CALLBACK(on_release), v);
+        g_signal_connect(pages[i], "drag-begin", G_CALLBACK(on_drag_begin_flag), v);
+        g_signal_connect(pages[i], "drag-end", G_CALLBACK(on_drag_end_flag), v);
     }
     g_signal_connect(v->tree, "row-activated", G_CALLBACK(on_row_activated), v);
     g_signal_connect(v->icons, "item-activated", G_CALLBACK(on_item_activated), v);

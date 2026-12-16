@@ -4,7 +4,7 @@
 #include <string.h>
 #include <errno.h>
 
-#define NF_VERSION "0.3.0"
+#define NF_VERSION "0.3.1"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
