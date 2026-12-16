@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Nema Desktop Icons
+Name[ar]=أيقونات سطح مكتب نيما
+Comment=Show the files of the Desktop folder as icons on the desktop
+Comment[ar]=عرض ملفات مجلد سطح المكتب كأيقونات على سطح المكتب
+Exec=nema-files --desktop
+Icon=user-desktop
+Terminal=false
+NoDisplay=true
+OnlyShowIn=X-Nema;ICEWM;
+X-GNOME-Autostart-enabled=true

@@ -19,8 +19,17 @@ static gboolean language_is_rtl(void)
     return FALSE;
 }
 
+static gboolean desktop_mode;
+
 static void on_activate(GtkApplication *app)
 {
+    if (desktop_mode) {
+        static gboolean made;       /* one desktop is enough, whatever happens on a second start */
+        if (!made)
+            nf_desktop_new(app);
+        made = TRUE;
+        return;
+    }
     GFile *home = g_file_new_for_path(g_get_home_dir());
     nf_window_new(app, home);
     g_object_unref(home);
@@ -46,7 +55,18 @@ int main(int argc, char **argv)
         gtk_widget_set_default_direction(GTK_TEXT_DIR_RTL);
     nf_settings_load();
 
-    GtkApplication *app = gtk_application_new("org.helwan.NemaFiles", G_APPLICATION_HANDLES_OPEN);
+    /* nema-files --desktop: show the icons of ~/Desktop. A separate program instance, so that it can run
+     * next to normal windows; start it from the session (see nema-files-desktop.desktop). */
+    for (int i = 1; i < argc; i++)
+        if (!strcmp(argv[i], "--desktop")) {
+            desktop_mode = TRUE;
+            memmove(&argv[i], &argv[i + 1], (argc - i) * sizeof(char *));
+            argc--;
+            break;
+        }
+
+    GtkApplication *app = gtk_application_new(desktop_mode ? "org.helwan.NemaFiles.Desktop" : "org.helwan.NemaFiles",
+                                              G_APPLICATION_HANDLES_OPEN);
     g_signal_connect(app, "activate", G_CALLBACK(on_activate), NULL);
     g_signal_connect(app, "open", G_CALLBACK(on_open), NULL);
     int status = g_application_run(G_APPLICATION(app), argc, argv);

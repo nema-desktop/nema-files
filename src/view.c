@@ -23,6 +23,7 @@ struct _NfView {
     GHashTable   *reselect;
     gboolean      searching, search_limited;
     GList        *saved;               /* icon view: the selection before a press, put back afterwards */
+    gboolean      desktop;             /* this view is the desktop */
     gboolean      keep_sel, dragged;   /* a press on a selected row must not drop the other selected rows */
     char         *free_text;      /* free space of the disk this folder is on */
     char          status[200];
@@ -199,16 +200,36 @@ static void add_row_in(NfView *v, GFileInfo *info, GFile *parent, const char *sh
         g_file_info_get_file_type(info) == G_FILE_TYPE_SHORTCUT)
         is_dir = TRUE;
 
+    GIcon *icon = g_file_info_get_icon(info) ? g_object_ref(g_file_info_get_icon(info)) : NULL;
+    char *title = g_strdup(g_file_info_get_display_name(info));
+    if (v->desktop && !is_dir) {              /* a launcher shows the program's own icon and name */
+        char *path = g_file_get_path(file);
+        GDesktopAppInfo *app = path && g_str_has_suffix(path, ".desktop") ? g_desktop_app_info_new_from_filename(path) : NULL;
+        g_free(path);
+        if (app) {
+            GIcon *own = g_app_info_get_icon(G_APP_INFO(app));
+            if (own) {
+                g_clear_object(&icon);
+                icon = g_object_ref(own);
+            }
+            g_free(title);
+            title = g_strdup(g_app_info_get_name(G_APP_INFO(app)));
+            g_object_unref(app);
+        }
+    }
+
     GtkTreeIter row;
     gtk_list_store_append(v->store, &row);
     gtk_list_store_set(v->store, &row,
-        C_ICON, g_file_info_get_icon(info), C_NAME, shown_name ? shown_name : g_file_info_get_display_name(info),
+        C_ICON, icon, C_NAME, shown_name ? shown_name : title,
         C_SIZE_TEXT, size_text, C_TYPE, type, C_TIME_TEXT, time_text,
         C_SIZE, (gint64)size, C_TIME, mtime, C_ISDIR, is_dir, C_FILE, file, -1);
     if (!is_dir && ctype && g_str_has_prefix(ctype, "image/") && (guint64)size < NF_THUMB_FILE)
         thumb_request(v, &row, file);
 
     g_object_unref(file);
+    g_clear_object(&icon);
+    g_free(title);
     if (dt)
         g_date_time_unref(dt);
     g_free(type);
@@ -626,12 +647,38 @@ void nf_view_select_all(NfView *v)
         gtk_tree_selection_select_all(gtk_tree_view_get_selection(GTK_TREE_VIEW(v->tree)));
 }
 
+static gboolean launch_desktop_file(NfView *v, GFile *file)
+{
+    char *path = g_file_get_path(file);
+    GDesktopAppInfo *info = path && g_str_has_suffix(path, ".desktop") ? g_desktop_app_info_new_from_filename(path) : NULL;
+    g_free(path);
+    if (!info)
+        return FALSE;
+    GError *error = NULL;
+    if (!g_app_info_launch(G_APP_INFO(info), NULL, NULL, &error)) {
+        nf_error(GTK_WINDOW(gtk_widget_get_toplevel(v->stack)), _("Cannot start the program"), error->message);
+        g_clear_error(&error);
+    }
+    g_object_unref(info);
+    return TRUE;
+}
+
+void nf_view_set_desktop(NfView *v)
+{
+    v->desktop = TRUE;
+}
+
 static void open_file(NfView *v, GFile *file, gboolean is_dir)
 {
     if (is_dir) {
-        nf_view_go(v, file);
+        if (v->desktop)
+            nf_window_open_folder(v->stack, file);
+        else
+            nf_view_go(v, file);
         return;
     }
+    if (v->desktop && launch_desktop_file(v, file))
+        return;
     GtkWindow *win = GTK_WINDOW(gtk_widget_get_toplevel(v->stack));
     if (g_file_has_uri_scheme(file, "trash")) {
         nf_error(win, _("This file is in the trash"), _("Restore it first, then open it."));
@@ -663,7 +710,7 @@ void nf_view_open_selected(NfView *v)
     GList *sel = nf_view_selected(v);
     for (GList *l = sel; l; l = l->next) {
         gboolean is_dir = g_file_query_file_type(l->data, G_FILE_QUERY_INFO_NONE, NULL) == G_FILE_TYPE_DIRECTORY;
-        if (is_dir && l != sel)
+        if (is_dir && l != sel && !v->desktop)
             nf_window_open_tab(v->stack, l->data);
         else
             open_file(v, l->data, is_dir);

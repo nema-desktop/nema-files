@@ -24,6 +24,7 @@ pot:
 install: all
 	install -Dm755 nema-files $(DESTDIR)$(PREFIX)/bin/nema-files
 	install -Dm644 nema-files.desktop $(DESTDIR)$(PREFIX)/share/applications/nema-files.desktop
+	install -Dm644 nema-files-desktop.desktop $(DESTDIR)/etc/xdg/autostart/nema-files-desktop.desktop
 	for l in $(LANGS); do install -Dm644 po/$$l.mo $(DESTDIR)$(PREFIX)/share/locale/$$l/LC_MESSAGES/nema-files.mo; done
 
 clean:

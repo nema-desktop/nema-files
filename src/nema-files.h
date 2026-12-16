@@ -2,15 +2,17 @@
 #include <gtk/gtk.h>
 #include <glib/gi18n.h>
 #include <string.h>
+#include <gio/gdesktopappinfo.h>
 #include <errno.h>
 
-#define NF_VERSION "0.3.1"
+#define NF_VERSION "0.4.0"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
     int      width, height, sidebar;
     gboolean maximized, hidden, icons, sort_desc, search_sub, preview, sb_hide_desktop, sb_hide_trash;
     char    *sort;                 /* name, size, type or modified */
+    char    *wallpaper;            /* desktop picture, used when the screen has no compositor */
     char   **recent;               /* recently visited folders (URIs), newest first */
 } NfSettings;
 
@@ -70,6 +72,7 @@ GtkWidget *nf_view_widget(NfView *v);
 GFile     *nf_view_dir(NfView *v);
 const char*nf_view_status(NfView *v);
 void       nf_view_go(NfView *v, GFile *dir);
+void       nf_view_set_desktop(NfView *v);   /* folders open in a new window, .desktop files show as launchers */
 void       nf_view_back(NfView *v);
 void       nf_view_forward(NfView *v);
 void       nf_view_up(NfView *v);
@@ -88,6 +91,8 @@ GdkDragAction nf_drag_action(GtkWidget *w, GdkDragContext *ctx);
 
 /* ---- window actions used by the views (window.c) ---- */
 void nf_window_new(GtkApplication *app, GFile *dir);
+void nf_desktop_new(GtkApplication *app);                 /* the desktop: icons of ~/Desktop, no window frame */
+void nf_window_open_folder(GtkWidget *from, GFile *dir);  /* a folder opened from the desktop gets its own window */
 void nf_window_open_tab(GtkWidget *from, GFile *dir);
 void nf_window_context_menu(GtkWidget *from, GdkEvent *event);
 void nf_error(GtkWindow *parent, const char *title, const char *detail);

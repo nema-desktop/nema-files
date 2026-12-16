@@ -138,6 +138,7 @@ typedef struct {
     double        speed;
     gboolean      asking;     /* a question is on screen: keep the progress window away */
     int           policy;     /* POLICY_ASK or an NfConflict chosen with "apply to all" */
+    guint         skipped;    /* items left alone because of the answer to a conflict */
 } Op;
 
 int (*nf_conflict_hook)(GFile *src, GFile *dst, gboolean *apply_all) = NULL;
@@ -430,8 +431,10 @@ static gboolean transfer_item(Op *op, GFile *src, GFile *dst, gboolean move, gbo
             g_cancellable_set_error_if_cancelled(op->cancel, error);
             return FALSE;
         }
-        if (r == NF_C_SKIP)
+        if (r == NF_C_SKIP) {
+            op->skipped++;
             return TRUE;
+        }
         if (r == NF_C_BOTH) {
             GFile *dir = g_file_get_parent(dst);
             GFile *other = free_name(dir, src, sd);
@@ -488,6 +491,8 @@ static gboolean transfer_item(Op *op, GFile *src, GFile *dst, gboolean move, gbo
         if (!move && !inside_new)
             rec(&op->undo, UK_TRASH, dst, NULL);
     }
+    GList *mark = op->undo;                 /* what the children record goes in front of this */
+    guint skipped_before = op->skipped;
 
     /* the names first: moving children while reading the folder is unreliable */
     GFileEnumerator *en = g_file_enumerate_children(src, G_FILE_ATTRIBUTE_STANDARD_NAME,
@@ -550,6 +555,20 @@ static gboolean transfer_item(Op *op, GFile *src, GFile *dst, gboolean move, gbo
             } else {
                 g_propagate_error(error, e);
                 return FALSE;
+            }
+        } else if (!merge && op->skipped == skipped_before && !inside_new) {
+            /* The whole folder crossed over (another disk): one step puts the whole folder back, with
+             * its empty subfolders and their permissions, instead of one step per file. */
+            gboolean replaced_any = FALSE;     /* a replaced file must stay restorable: keep the detail */
+            for (GList *l = op->undo; l != mark; l = l->next)
+                replaced_any |= ((UndoItem *)l->data)->kind != UK_MOVE_BACK;
+            if (!replaced_any) {
+                while (op->undo != mark) {
+                    UndoItem *u = op->undo->data;
+                    op->undo = g_list_delete_link(op->undo, op->undo);
+                    undo_item_free(u);
+                }
+                rec(&op->undo, UK_MOVE_BACK, dst, src);
             }
         }
     }
@@ -649,11 +668,9 @@ static gboolean undo_one(Op *op, UndoItem *u, GError **error)
             g_clear_error(&e);
             g_object_unref(parent);
         }
-        if (!g_file_move(u->a, u->b, G_FILE_COPY_NOFOLLOW_SYMLINKS | G_FILE_COPY_ALL_METADATA,
-                         op->cancel, NULL, NULL, error))
-            return FALSE;
-        rec(&op->undo, UK_MOVE_BACK, u->b, u->a);
-        return TRUE;
+        /* the same code as a normal move: folders that must be copied across disks keep their
+         * permissions, empty ones included, and a name that is taken is asked about, not overwritten */
+        return transfer_item(op, u->a, u->b, TRUE, FALSE, error);
     }
     case UK_TRASH:
         if (!g_file_trash(u->a, op->cancel, error))

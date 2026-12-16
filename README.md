@@ -1,4 +1,4 @@
-# Nema Files 0.3.1
+# Nema Files 0.4.0
 
 The file manager of Nema Desktop. C + GTK3.
 
@@ -34,6 +34,8 @@ internal disks), gvfs-mtp / gvfs-gphoto2 (phones), gvfs-smb (Windows shares), po
 - unmounted disks and shares are mounted when you open them; the status bar shows free space
 - remembers window, sidebar, view, preview, sort, recent places (~/.config/nema-files/settings.ini)
 - Arabic interface, right to left (follows the system language)
+- desktop icons: `nema-files --desktop` shows ~/Desktop as icons (see below)
+- undoing a move of a folder across disks puts the whole folder back, empty subfolders and their permissions included
 
 ## Shortcuts
 
@@ -49,6 +51,26 @@ Change them in ~/.config/nema-files/shortcuts.ini (menu: Keyboard shortcuts…).
     compress=<Control><Shift>e
     network=F9
 
+## Desktop icons
+
+    nema-files --desktop
+
+Shows the files of ~/Desktop (made if missing) as icons on a frameless desktop window: open, drag and drop,
+rename, trash, context menu and Ctrl+Z all work as in the file manager. Folders open in a normal window;
+`.desktop` launchers show the program's icon and name and start the program. Starts automatically in
+sessions named ICEWM or X-Nema through /etc/xdg/autostart/nema-files-desktop.desktop; otherwise add
+`nema-files --desktop &` to the session start file (for IceWM: ~/.icewm/startup).
+
+Background: with a compositor the window is transparent, so the window manager's wallpaper shows. Without
+one a window cannot be transparent, so it paints its own background: the picture named in
+~/.config/nema-files/settings.ini
+
+    [desktop]
+    wallpaper=/home/you/Pictures/wallpaper.jpg
+
+or a plain blue when no picture is set. Not done: placing icons freely (they are arranged in a grid by name),
+and one desktop per monitor.
+
 ## Not tested here
 
 USB drives, phones (MTP) and SMB shares need real hardware or a server; they go through gvfs and
@@ -56,6 +78,6 @@ udisks, which could not run in the development sandbox. Please try them and repo
 
 ## Not yet done
 
-- undoing a move that crossed disks does not restore empty folders' permissions
-- desktop icons (nemo-desktop is still needed for them)
 - other languages (add po/<lang>.po and the name to LANGS in the Makefile)
+
+- desktop: free icon placement, one desktop per monitor

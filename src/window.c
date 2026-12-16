@@ -8,6 +8,7 @@ typedef struct {
     GtkWidget *recent_item, *sbdesktop_item, *sbtrash_item;
     char      *last_uri;
     gboolean   hidden, icons, maximized, show_preview;
+    gboolean   desktop;     /* this is the desktop, not a file manager window */
     int        width, height, sidebar;
 } Win;
 
@@ -90,7 +91,7 @@ static void refresh(Win *w)
     gtk_places_sidebar_set_location(GTK_PLACES_SIDEBAR(w->places), dir);
     preview_later(w);
     char *uri = g_file_get_uri(dir);
-    if (g_strcmp0(uri, w->last_uri) && !g_file_has_uri_scheme(dir, "trash")) {   /* a new place */
+    if (!w->desktop && g_strcmp0(uri, w->last_uri) && !g_file_has_uri_scheme(dir, "trash")) {   /* a new place */
         nf_settings_add_recent(uri);
         g_free(w->last_uri);
         w->last_uri = uri;
@@ -137,6 +138,8 @@ static void add_tab(Win *w, GFile *dir)
     g_object_set_data(G_OBJECT(page), "nf-view", v);
     nf_view_set_hidden(v, w->hidden);
     nf_view_set_icons(v, w->icons);
+    if (w->desktop)
+        nf_view_set_desktop(v);
 
     char *title = title_for(dir);
     GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 4);
@@ -152,7 +155,7 @@ static void add_tab(Win *w, GFile *dir)
 
     int n = gtk_notebook_append_page(GTK_NOTEBOOK(w->notebook), page, box);
     gtk_notebook_set_tab_reorderable(GTK_NOTEBOOK(w->notebook), page, TRUE);
-    gtk_notebook_set_show_tabs(GTK_NOTEBOOK(w->notebook), n > 0);
+    gtk_notebook_set_show_tabs(GTK_NOTEBOOK(w->notebook), n > 0 && !w->desktop);
     gtk_notebook_set_current_page(GTK_NOTEBOOK(w->notebook), n);
     nf_view_focus(v);
     refresh(w);
@@ -587,6 +590,13 @@ static void run(Win *w, const char *cmd)
     NfView *v = current(w);
     if (!v)
         return;
+    if (w->desktop) {          /* the desktop shows one folder: no navigating, tabs, search or preview */
+        static const char *blocked[] = { "back", "forward", "up", "home", "location", "search", "tab", "preview",
+                                         "network", "connect", "iconview" };
+        for (guint i = 0; i < G_N_ELEMENTS(blocked); i++)
+            if (!strcmp(cmd, blocked[i]))
+                return;
+    }
     GFile *dir = nf_view_dir(v);
     gboolean in_trash = g_file_has_uri_scheme(dir, "trash");
 
@@ -601,6 +611,7 @@ static void run(Win *w, const char *cmd)
     }
     else if (!strcmp(cmd, "tab"))       add_tab(w, dir);
     else if (!strcmp(cmd, "window"))    nf_window_new(gtk_window_get_application(GTK_WINDOW(w->window)), dir);
+    else if (!strcmp(cmd, "close") && w->desktop) { /* the desktop stays */ }
     else if (!strcmp(cmd, "close"))     close_tab(w, nf_view_widget(v));
     else if (!strcmp(cmd, "open"))      nf_view_open_selected(v);
     else if (!strcmp(cmd, "openwithother")) open_with_other(w);
@@ -1111,6 +1122,8 @@ static GtkWidget *gear_button(Win *w)
 /* ---- remembering the window ---- */
 static gboolean on_configure(GtkWidget *widget, GdkEventConfigure *e, Win *w)
 {
+    if (w->desktop)
+        return FALSE;
     GdkWindowState st = gdk_window_get_state(gtk_widget_get_window(widget));
     if (!(st & (GDK_WINDOW_STATE_MAXIMIZED | GDK_WINDOW_STATE_FULLSCREEN | GDK_WINDOW_STATE_TILED))) {
         w->width = e->width;
@@ -1136,6 +1149,8 @@ static void on_paned_position(GObject *paned, GParamSpec *pspec, Win *w)
 static void on_window_destroy(GtkWidget *widget, Win *w)
 {
     (void)widget;
+    if (w->desktop)
+        return;                 /* the desktop must not overwrite the size of the normal windows */
     NfSettings *s = nf_settings();
     s->width = w->width;
     s->height = w->height;
@@ -1149,10 +1164,50 @@ static void on_window_destroy(GtkWidget *widget, Win *w)
     }
 }
 
-void nf_window_new(GtkApplication *app, GFile *dir)
+void nf_window_open_folder(GtkWidget *from, GFile *dir)
+{
+    nf_window_new(gtk_window_get_application(GTK_WINDOW(gtk_widget_get_toplevel(from))), dir);
+}
+
+static void desktop_style(Win *w)
+{
+    GdkScreen *screen = gtk_widget_get_screen(w->window);
+    GtkStyleContext *ctx = gtk_widget_get_style_context(w->window);
+    gtk_style_context_add_class(ctx, "nf-desktop");
+    GString *css = g_string_new(
+        ".nf-desktop iconview { background: transparent; color: white; text-shadow: 0 1px 3px black; }\n"
+        ".nf-desktop iconview:selected { background-color: alpha(#3584e4, 0.75); }\n"
+        ".nf-desktop scrolledwindow, .nf-desktop viewport { background: transparent; }\n");
+    GdkVisual *rgba = gdk_screen_get_rgba_visual(screen);
+    if (rgba && gdk_screen_is_composited(screen)) {
+        gtk_widget_set_visual(w->window, rgba);     /* the wallpaper of the window manager shows through */
+        gtk_widget_set_app_paintable(w->window, TRUE);
+        g_string_append(css, ".nf-desktop { background: transparent; }\n");
+    } else {
+        /* no compositor: the window must paint the background itself */
+        const char *pic = nf_settings()->wallpaper;
+        if (pic && *pic && g_file_test(pic, G_FILE_TEST_EXISTS)) {
+            char *uri = g_filename_to_uri(pic, NULL, NULL);
+            if (uri) {
+                g_string_append_printf(css, ".nf-desktop { background-image: url(\"%s\"); background-size: cover; background-position: center; }\n", uri);
+                g_free(uri);
+            }
+        } else {
+            g_string_append(css, ".nf-desktop { background-color: #2f4b6e; }\n");
+        }
+    }
+    GtkCssProvider *p = gtk_css_provider_new();
+    gtk_css_provider_load_from_data(p, css->str, -1, NULL);
+    gtk_style_context_add_provider_for_screen(screen, GTK_STYLE_PROVIDER(p), GTK_STYLE_PROVIDER_PRIORITY_APPLICATION);
+    g_object_unref(p);
+    g_string_free(css, TRUE);
+}
+
+static Win *build_window(GtkApplication *app, GFile *dir, gboolean desktop)
 {
     NfSettings *cfg = nf_settings();
     Win *w = g_new0(Win, 1);
+    w->desktop = desktop;
     w->width = cfg->width;
     w->height = cfg->height;
     w->sidebar = cfg->sidebar;
@@ -1163,6 +1218,21 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     if (cfg->maximized)
         gtk_window_maximize(GTK_WINDOW(w->window));
     gtk_window_set_icon_name(GTK_WINDOW(w->window), "system-file-manager");
+    if (desktop) {
+        GdkRectangle area;
+        GdkDisplay *d = gdk_display_get_default();
+        GdkMonitor *m = gdk_display_get_primary_monitor(d) ? gdk_display_get_primary_monitor(d) : gdk_display_get_monitor(d, 0);
+        gdk_monitor_get_geometry(m, &area);
+        gtk_window_set_decorated(GTK_WINDOW(w->window), FALSE);
+        gtk_window_set_type_hint(GTK_WINDOW(w->window), GDK_WINDOW_TYPE_HINT_DESKTOP);
+        gtk_window_set_skip_taskbar_hint(GTK_WINDOW(w->window), TRUE);
+        gtk_window_set_skip_pager_hint(GTK_WINDOW(w->window), TRUE);
+        gtk_window_set_title(GTK_WINDOW(w->window), "Nema Desktop");
+        gtk_window_set_default_size(GTK_WINDOW(w->window), area.width, area.height);
+        gtk_window_move(GTK_WINDOW(w->window), area.x, area.y);
+        gtk_window_stick(GTK_WINDOW(w->window));
+        desktop_style(w);
+    }
 
     GtkWidget *vbox = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
     gtk_container_add(GTK_CONTAINER(w->window), vbox);
@@ -1254,9 +1324,44 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     g_signal_connect(w->window, "destroy", G_CALLBACK(on_window_destroy), w);
     w->maximized = cfg->maximized;
     w->show_preview = cfg->preview;
+    if (desktop) {
+        w->show_preview = FALSE;
+        w->icons = TRUE;
+        w->hidden = FALSE;
+    }
     gtk_widget_show_all(w->window);
     gtk_widget_set_visible(w->preview, w->show_preview);
-    if (cfg->icons)
+    if (desktop) {          /* only the icons: no tool bar, side bar, tabs or status line */
+        gtk_widget_hide(bar);
+        gtk_widget_hide(w->search_bar);
+        gtk_widget_hide(w->places);
+        gtk_widget_hide(w->status);
+        gtk_widget_hide(w->preview);
+        gtk_notebook_set_show_tabs(GTK_NOTEBOOK(w->notebook), FALSE);
+    } else if (cfg->icons) {
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), TRUE);
+    }
     add_tab(w, dir);
+    if (desktop) {
+        gtk_notebook_set_show_tabs(GTK_NOTEBOOK(w->notebook), FALSE);
+        gtk_window_set_keep_below(GTK_WINDOW(w->window), TRUE);
+    }
+    return w;
+}
+
+void nf_window_new(GtkApplication *app, GFile *dir)
+{
+    build_window(app, dir, FALSE);
+}
+
+/* ~/Desktop (made if it is missing) shown as the desktop */
+void nf_desktop_new(GtkApplication *app)
+{
+    const char *special = g_get_user_special_dir(G_USER_DIRECTORY_DESKTOP);
+    char *path = special ? g_strdup(special) : g_build_filename(g_get_home_dir(), "Desktop", NULL);
+    g_mkdir_with_parents(path, 0755);
+    GFile *dir = g_file_new_for_path(path);
+    build_window(app, dir, TRUE);
+    g_object_unref(dir);
+    g_free(path);
 }

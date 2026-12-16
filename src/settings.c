@@ -54,6 +54,8 @@ void nf_settings_load(void)
         s->preview   = get_bool(kf, "view", "preview", FALSE);
         s->sb_hide_desktop = get_bool(kf, "sidebar", "hide-desktop", FALSE);
         s->sb_hide_trash   = get_bool(kf, "sidebar", "hide-trash", FALSE);
+        g_free(s->wallpaper);
+        s->wallpaper = g_key_file_get_string(kf, "desktop", "wallpaper", NULL);
         g_strfreev(s->recent);
         s->recent = g_key_file_get_string_list(kf, "history", "recent", NULL, NULL);
         char *sort = g_key_file_get_string(kf, "view", "sort", NULL);
@@ -85,6 +87,8 @@ gboolean nf_settings_save(void)
     g_key_file_set_boolean(kf, "view", "preview", s->preview);
     g_key_file_set_boolean(kf, "sidebar", "hide-desktop", s->sb_hide_desktop);
     g_key_file_set_boolean(kf, "sidebar", "hide-trash", s->sb_hide_trash);
+    if (s->wallpaper && *s->wallpaper)
+        g_key_file_set_string(kf, "desktop", "wallpaper", s->wallpaper);
     if (s->recent)
         g_key_file_set_string_list(kf, "history", "recent", (const char *const *)s->recent, g_strv_length(s->recent));
 
