@@ -8,7 +8,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: PACKAGE VERSION\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-15 13:53+0200\n"
+"POT-Creation-Date: 2026-12-16 04:24+0200\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "Last-Translator: FULL NAME <EMAIL@ADDRESS>\n"
 "Language-Team: LANGUAGE <LL@li.org>\n"
@@ -18,414 +18,780 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=INTEGER; plural=EXPRESSION;\n"
 
-#: src/ops.c:75 src/window.c:186
-msgid "Rename"
-msgstr ""
-
-#: src/ops.c:80
-msgid "Create"
-msgstr ""
-
-#: src/ops.c:162
-#, c-format
-msgid "%s (copy)%s"
-msgstr ""
-
-#: src/ops.c:163
-#, c-format
-msgid "%s (copy %d)%s"
-msgstr ""
-
-#: src/ops.c:192
-msgid "Folder"
-msgstr ""
-
-#: src/ops.c:196
-#, c-format
-msgid "%s, modified %s"
-msgstr ""
-
-#: src/ops.c:219
-#, c-format
-msgid "A folder named “%s” already exists here"
-msgstr ""
-
-#: src/ops.c:220
-#, c-format
-msgid "A file named “%s” already exists here"
-msgstr ""
-
-#: src/ops.c:221
-#, c-format
-msgid ""
-"Existing: %s\n"
-"New: %s"
-msgstr ""
-
-#: src/ops.c:222 src/ops.c:631 src/props.c:98 src/window.c:134 src/window.c:216
-msgid "_Cancel"
-msgstr ""
-
-#: src/ops.c:223
-msgid "_Skip"
-msgstr ""
-
-#: src/ops.c:224
-msgid "Keep _both"
-msgstr ""
-
-#: src/ops.c:226
-msgid "_Merge"
-msgstr ""
-
-#: src/ops.c:226
-msgid "_Replace"
-msgstr ""
-
-#: src/ops.c:229
-msgid "Apply to all remaining conflicts"
-msgstr ""
-
-#: src/ops.c:286
-msgid "Special files cannot be copied"
-msgstr ""
-
-#: src/ops.c:290
-msgid "The item no longer exists"
-msgstr ""
-
-#: src/ops.c:314
-msgid "A folder and a file cannot replace each other"
-msgstr ""
-
-#: src/ops.c:406
-msgid "A folder cannot be put inside itself"
-msgstr ""
-
-#: src/ops.c:446 src/ops.c:457
-msgid "The original location is unknown"
-msgstr ""
-
-#: src/ops.c:488
-msgid "The item is no longer in the trash"
-msgstr ""
-
-#: src/ops.c:560
-msgid "failed"
-msgstr ""
-
-#: src/ops.c:569
-#, c-format
-msgid "… and %u more\n"
-msgstr ""
-
-#: src/ops.c:589 src/window.c:467
-msgid "Copy"
-msgstr ""
-
-#: src/ops.c:589
-msgid "Move"
-msgstr ""
-
-#: src/ops.c:589 src/window.c:470
-msgid "Move to trash"
-msgstr ""
-
-#: src/ops.c:589 src/window.c:459
-msgid "Restore"
-msgstr ""
-
-#: src/ops.c:597
-msgid "Some items could not be processed"
-msgstr ""
-
-#: src/ops.c:624
-msgid "Copying"
-msgstr ""
-
-#: src/ops.c:624
-msgid "Moving"
-msgstr ""
-
-#: src/ops.c:624
-msgid "Moving to trash"
-msgstr ""
-
-#: src/ops.c:624
-msgid "Deleting"
-msgstr ""
-
-#: src/ops.c:625
-msgid "Restoring"
-msgstr ""
-
-#: src/ops.c:625
-msgid "Undoing"
-msgstr ""
-
-#: src/props.c:26
-#, c-format
-msgid "%s, %lu item"
-msgid_plural "%s, %lu items"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/props.c:71
-msgid "Cannot change the permissions"
-msgstr ""
-
-#: src/props.c:97 src/window.c:484
-msgid "Properties"
-msgstr ""
-
-#: src/props.c:98
-msgid "_Close"
-msgstr ""
-
-#: src/props.c:100 src/window.c:134
-msgid "_OK"
-msgstr ""
-
-#: src/props.c:127 src/view.c:873
-msgid "Name"
-msgstr ""
-
-#: src/props.c:128 src/view.c:875
-msgid "Type"
-msgstr ""
-
-#: src/props.c:130 src/view.c:874
-msgid "Size"
-msgstr ""
-
-#: src/props.c:130
-msgid "Calculating…"
-msgstr ""
-
-#: src/props.c:131
-msgid "Location"
-msgstr ""
-
-#: src/props.c:132 src/view.c:876
-msgid "Modified"
-msgstr ""
-
-#: src/props.c:133
-msgid "Accessed"
-msgstr ""
-
-#: src/props.c:134 src/props.c:151
-msgid "Owner"
-msgstr ""
-
-#: src/props.c:144
-msgid "Permissions"
-msgstr ""
-
-#: src/props.c:150
-msgid "Read"
-msgstr ""
-
-#: src/props.c:150
-msgid "Write"
-msgstr ""
-
-#: src/props.c:150
-msgid "Execute"
-msgstr ""
-
-#: src/props.c:151
-msgid "Group"
-msgstr ""
-
-#: src/props.c:151
-msgid "Others"
-msgstr ""
-
-#: src/view.c:42
-#, c-format
-msgid "%d of %d selected"
-msgstr ""
-
-#: src/view.c:44
-#, c-format
-msgid "%d item"
-msgid_plural "%d items"
-msgstr[0] ""
-msgstr[1] ""
-
-#: src/view.c:275
-msgid "Loading…"
-msgstr ""
-
-#: src/view.c:402
-msgid "This file is in the trash"
-msgstr ""
-
-#: src/view.c:402
-msgid "Restore it first, then open it."
-msgstr ""
-
-#: src/view.c:408 src/window.c:265
-msgid "Cannot open the file"
-msgstr ""
-
-#: src/window.c:37
+#: src/window.c:41
 msgid "Trash"
 msgstr ""
 
-#: src/window.c:150
+#: src/window.c:170 src/window.c:254 src/window.c:455 src/ops.c:339
+#: src/ops.c:863 src/props.c:245 src/archive.c:120 src/archive.c:261
+#: src/rename.c:185
+msgid "_Cancel"
+msgstr ""
+
+#: src/window.c:170 src/props.c:247
+msgid "_OK"
+msgstr ""
+
+#: src/window.c:186
 msgid "Invalid name"
 msgstr ""
 
-#: src/window.c:150
+#: src/window.c:186
 msgid "A name cannot contain “/” or be “.” or “..”."
 msgstr ""
 
-#: src/window.c:158
+#: src/window.c:194
 msgid "New folder"
 msgstr ""
 
-#: src/window.c:158
+#: src/window.c:194
 msgid "New file"
 msgstr ""
 
-#: src/window.c:158
+#: src/window.c:194
 msgid "New file.txt"
 msgstr ""
 
-#: src/window.c:174
+#: src/window.c:210
 msgid "Cannot create it"
 msgstr ""
 
-#: src/window.c:193
+#: src/window.c:224 src/ops.c:104 src/ops.c:112
+msgid "Rename"
+msgstr ""
+
+#: src/window.c:231 src/rename.c:161
 msgid "Cannot rename"
 msgstr ""
 
-#: src/window.c:214
+#: src/window.c:252
 #, c-format
 msgid "Permanently delete %u item?"
 msgid_plural "Permanently delete %u items?"
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/window.c:215
+#: src/window.c:253
 msgid "This cannot be undone."
 msgstr ""
 
-#: src/window.c:216
+#: src/window.c:254
 msgid "_Delete"
 msgstr ""
 
-#: src/window.c:243
+#: src/window.c:297
 msgid "Cannot open a terminal"
 msgstr ""
 
-#: src/window.c:277
+#: src/window.c:319 src/view.c:641
+msgid "Cannot open the file"
+msgstr ""
+
+#: src/window.c:331
 msgid "Always use this application for this type of file"
 msgstr ""
 
-#: src/window.c:286
+#: src/window.c:340
 msgid "Cannot set the default application"
 msgstr ""
 
-#: src/window.c:393
+#: src/window.c:388
+msgid "Cannot add the bookmark"
+msgstr ""
+
+#: src/window.c:418
+#, c-format
+msgid "Link to %s"
+msgstr ""
+
+#: src/window.c:421
+#, c-format
+msgid "Link to %s (%d)"
+msgstr ""
+
+#: src/window.c:430
+msgid "Cannot make a link"
+msgstr ""
+
+#: src/window.c:430
+msgid "Only files on this computer can be linked."
+msgstr ""
+
+#: src/window.c:453
+msgid "Empty the trash?"
+msgstr ""
+
+#: src/window.c:454
+msgid "All items in the trash will be deleted for good."
+msgstr ""
+
+#: src/window.c:455
+msgid "_Empty trash"
+msgstr ""
+
+#: src/window.c:552
+msgid ""
+"# Nema Files shortcuts. Restart the program after changing this file.\n"
+"# One line per command: command=accelerator. Several keys: separate with "
+"commas.\n"
+"# An empty value turns a command's shortcut off. Examples of accelerators: "
+"<Control>d, <Alt>F4, F9\n"
+"# Commands that have no key by default can be given one here: compress, "
+"network, extract, copypath...\n"
+"\n"
+"[shortcuts]\n"
+msgstr ""
+
+#: src/window.c:569
+msgid "Cannot open the shortcuts file"
+msgstr ""
+
+#: src/window.c:686
+msgid "Connect to server"
+msgstr ""
+
+#: src/window.c:692
+msgid "Cannot connect"
+msgstr ""
+
+#: src/window.c:692
+msgid "Enter an address such as smb://server/share, sftp://host or ftp://host."
+msgstr ""
+
+#: src/window.c:739
 #, c-format
 msgid "Undo: %s"
 msgstr ""
 
-#: src/window.c:393 src/window.c:654
+#: src/window.c:739 src/window.c:1075
 msgid "Undo"
 msgstr ""
 
-#: src/window.c:423
+#: src/window.c:745
+#, c-format
+msgid "Redo: %s"
+msgstr ""
+
+#: src/window.c:745 src/window.c:1076
+msgid "Redo"
+msgstr ""
+
+#: src/window.c:775
 msgid "Other application…"
 msgstr ""
 
-#: src/window.c:425
+#: src/window.c:777
 msgid "Open with"
 msgstr ""
 
-#: src/window.c:460 src/window.c:471
+#: src/window.c:812 src/ops.c:812
+msgid "Restore"
+msgstr ""
+
+#: src/window.c:813 src/window.c:845
 msgid "Delete permanently"
 msgstr ""
 
-#: src/window.c:461 src/window.c:480
+#: src/window.c:814 src/window.c:857
 msgid "Select all"
 msgstr ""
 
-#: src/window.c:463
+#: src/window.c:816
+msgid "Empty trash"
+msgstr ""
+
+#: src/window.c:818
 msgid "Open"
 msgstr ""
 
-#: src/window.c:466
-msgid "Cut"
+#: src/window.c:820
+msgid "Open in new tab"
 msgstr ""
 
-#: src/window.c:468
-msgid "Rename…"
+#: src/window.c:821
+msgid "Open in new window"
 msgstr ""
 
-#: src/window.c:473
-msgid "New folder…"
-msgstr ""
-
-#: src/window.c:474
-msgid "New file…"
-msgstr ""
-
-#: src/window.c:476
-msgid "Paste"
-msgstr ""
-
-#: src/window.c:481
+#: src/window.c:824 src/window.c:859
 msgid "Open terminal here"
 msgstr ""
 
-#: src/window.c:544
+#: src/window.c:826
+msgid "Cut"
+msgstr ""
+
+#: src/window.c:827 src/ops.c:812
+msgid "Copy"
+msgstr ""
+
+#: src/window.c:829
+msgid "Paste into folder"
+msgstr ""
+
+#: src/window.c:830
+msgid "Rename…"
+msgstr ""
+
+#: src/window.c:831
+msgid "Make link"
+msgstr ""
+
+#: src/window.c:832
+msgid "Copy path"
+msgstr ""
+
+#: src/window.c:834
+msgid "Compress…"
+msgstr ""
+
+#: src/window.c:838
+msgid "Extract here"
+msgstr ""
+
+#: src/window.c:842 src/window.c:860 src/window.c:1089
+msgid "Add to bookmarks"
+msgstr ""
+
+#: src/window.c:844 src/ops.c:812
+msgid "Move to trash"
+msgstr ""
+
+#: src/window.c:847
+msgid "New folder…"
+msgstr ""
+
+#: src/window.c:848
+msgid "New file…"
+msgstr ""
+
+#: src/window.c:850
+msgid "Paste"
+msgstr ""
+
+#: src/window.c:864 src/props.c:244
+msgid "Properties"
+msgstr ""
+
+#: src/window.c:910
 msgid "Folder not found"
 msgstr ""
 
-#: src/window.c:656
+#: src/window.c:1055
+msgid "(none)"
+msgstr ""
+
+#: src/window.c:1078
 msgid "New tab"
 msgstr ""
 
-#: src/window.c:657
+#: src/window.c:1079
 msgid "New window"
 msgstr ""
 
-#: src/window.c:659
+#: src/window.c:1081
 msgid "Show hidden files"
 msgstr ""
 
-#: src/window.c:660 src/window.c:751
+#: src/window.c:1082 src/window.c:1194
 msgid "Icon view"
 msgstr ""
 
-#: src/window.c:661
+#: src/window.c:1083
+msgid "Preview pane"
+msgstr ""
+
+#: src/window.c:1085
+msgid "Recent places"
+msgstr ""
+
+#: src/window.c:1087
+msgid "Network"
+msgstr ""
+
+#: src/window.c:1088
+msgid "Connect to server…"
+msgstr ""
+
+#: src/window.c:1091
+msgid "Sidebar"
+msgstr ""
+
+#: src/window.c:1094
+msgid "Show Desktop"
+msgstr ""
+
+#: src/window.c:1095
+msgid "Show Trash"
+msgstr ""
+
+#: src/window.c:1098
+msgid "Keyboard shortcuts…"
+msgstr ""
+
+#: src/window.c:1100
 msgid "Reload"
 msgstr ""
 
-#: src/window.c:668
+#: src/window.c:1107
 msgid "Menu"
 msgstr ""
 
-#: src/window.c:729
+#: src/window.c:1172
 msgid "Back"
 msgstr ""
 
-#: src/window.c:730
+#: src/window.c:1173
 msgid "Forward"
 msgstr ""
 
-#: src/window.c:731
+#: src/window.c:1174
 msgid "Parent folder"
 msgstr ""
 
-#: src/window.c:737
+#: src/window.c:1180
 msgid "Home"
 msgstr ""
 
-#: src/window.c:755
+#: src/window.c:1198
 msgid "Filter this folder (Ctrl+F)"
+msgstr ""
+
+#: src/window.c:1206
+msgid "Include subfolders"
+msgstr ""
+
+#: src/view.c:46
+#, c-format
+msgid "%d of %d selected"
+msgstr ""
+
+#: src/view.c:48
+#, c-format
+msgid "First %d results shown"
+msgstr ""
+
+#: src/view.c:50
+#, c-format
+msgid "%d result"
+msgid_plural "%d results"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/view.c:52
+#, c-format
+msgid "%d item"
+msgid_plural "%d items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/view.c:54
+#, c-format
+msgid "%s · %s free"
+msgstr ""
+
+#: src/view.c:276
+msgid "Connecting…"
+msgstr ""
+
+#: src/view.c:445
+msgid "Searching…"
+msgstr ""
+
+#: src/view.c:505
+msgid "Loading…"
+msgstr ""
+
+#: src/view.c:635
+msgid "This file is in the trash"
+msgstr ""
+
+#: src/view.c:635
+msgid "Restore it first, then open it."
+msgstr ""
+
+#: src/view.c:1107 src/props.c:274
+msgid "Name"
+msgstr ""
+
+#: src/view.c:1108 src/props.c:277
+msgid "Size"
+msgstr ""
+
+#: src/view.c:1109 src/props.c:275
+msgid "Type"
+msgstr ""
+
+#: src/view.c:1110 src/props.c:279
+msgid "Modified"
+msgstr ""
+
+#: src/ops.c:117
+msgid "Create"
+msgstr ""
+
+#: src/ops.c:206
+#, c-format
+msgid "%s (copy)%s"
+msgstr ""
+
+#: src/ops.c:207
+#, c-format
+msgid "%s (copy %d)%s"
+msgstr ""
+
+#: src/ops.c:307
+msgid "Folder"
+msgstr ""
+
+#: src/ops.c:311
+#, c-format
+msgid "%s, modified %s"
+msgstr ""
+
+#: src/ops.c:336
+#, c-format
+msgid "A folder named “%s” already exists here"
+msgstr ""
+
+#: src/ops.c:337
+#, c-format
+msgid "A file named “%s” already exists here"
+msgstr ""
+
+#: src/ops.c:338
+#, c-format
+msgid ""
+"Existing: %s\n"
+"New: %s"
+msgstr ""
+
+#: src/ops.c:340
+msgid "_Skip"
+msgstr ""
+
+#: src/ops.c:341
+msgid "Keep _both"
+msgstr ""
+
+#: src/ops.c:343
+msgid "_Merge"
+msgstr ""
+
+#: src/ops.c:343
+msgid "_Replace"
+msgstr ""
+
+#: src/ops.c:346
+msgid "Apply to all remaining conflicts"
+msgstr ""
+
+#: src/ops.c:416
+msgid "Special files cannot be copied"
+msgstr ""
+
+#: src/ops.c:420
+msgid "The item no longer exists"
+msgstr ""
+
+#: src/ops.c:444
+msgid "A folder and a file cannot replace each other"
+msgstr ""
+
+#: src/ops.c:562
+msgid "A folder cannot be put inside itself"
+msgstr ""
+
+#: src/ops.c:629
+msgid "The original location is unknown"
+msgstr ""
+
+#: src/ops.c:678
+msgid "The item is no longer in the trash"
+msgstr ""
+
+#: src/ops.c:741
+msgid "failed"
+msgstr ""
+
+#: src/ops.c:758
+#, c-format
+msgid "… and %u more\n"
+msgstr ""
+
+#: src/ops.c:766
+#, c-format
+msgid "%d s"
+msgstr ""
+
+#: src/ops.c:768
+#, c-format
+msgid "%d min %d s"
+msgstr ""
+
+#: src/ops.c:769
+#, c-format
+msgid "%d h %d min"
+msgstr ""
+
+#: src/ops.c:790
+#, c-format
+msgid "%s of %s · %s/s · %s left"
+msgstr ""
+
+#: src/ops.c:793
+#, c-format
+msgid "%s of %s"
+msgstr ""
+
+#: src/ops.c:812
+msgid "Move"
+msgstr ""
+
+#: src/ops.c:820
+msgid "Some items could not be processed"
+msgstr ""
+
+#: src/ops.c:856
+msgid "Copying"
+msgstr ""
+
+#: src/ops.c:856
+msgid "Moving"
+msgstr ""
+
+#: src/ops.c:856
+msgid "Moving to trash"
+msgstr ""
+
+#: src/ops.c:856
+msgid "Deleting"
+msgstr ""
+
+#: src/ops.c:857
+msgid "Restoring"
+msgstr ""
+
+#: src/ops.c:857
+msgid "Undoing"
+msgstr ""
+
+#: src/ops.c:857
+msgid "Redoing"
+msgstr ""
+
+#: src/settings.c:104
+msgid "Settings could not be saved"
+msgstr ""
+
+#: src/props.c:104
+#, c-format
+msgid ""
+"%u item could not be changed.\n"
+"%s"
+msgid_plural ""
+"%u items could not be changed.\n"
+"%s"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/props.c:106 src/props.c:174
+msgid "Cannot change the permissions"
+msgstr ""
+
+#. the folder itself does not count
+#: src/props.c:129
+#, c-format
+msgid "%s, %lu item"
+msgid_plural "%s, %lu items"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/props.c:183 src/props.c:194
+msgid "Cannot change the owner"
+msgstr ""
+
+#: src/props.c:189 src/props.c:200
+msgid "Cannot change the group"
+msgstr ""
+
+#: src/props.c:245
+msgid "_Close"
+msgstr ""
+
+#: src/props.c:277
+msgid "Calculating…"
+msgstr ""
+
+#: src/props.c:278
+msgid "Location"
+msgstr ""
+
+#: src/props.c:280
+msgid "Accessed"
+msgstr ""
+
+#: src/props.c:284 src/props.c:297 src/props.c:320
+msgid "Owner"
+msgstr ""
+
+#: src/props.c:284 src/props.c:320
+msgid "Group"
+msgstr ""
+
+#: src/props.c:301
+msgid "Free space on this disk"
+msgstr ""
+
+#: src/props.c:313
+msgid "Permissions"
+msgstr ""
+
+#: src/props.c:319
+msgid "Read"
+msgstr ""
+
+#: src/props.c:319
+msgid "Write"
+msgstr ""
+
+#: src/props.c:319
+msgid "Execute"
+msgstr ""
+
+#: src/props.c:320
+msgid "Others"
+msgstr ""
+
+#: src/props.c:340
+msgid "Apply to enclosed items"
+msgstr ""
+
+#: src/preview.c:126
+msgid "To preview PDF files, install poppler (pdftoppm)."
+msgstr ""
+
+#: src/preview.c:179
+msgid ""
+"\n"
+"… (only the beginning is shown)"
+msgstr ""
+
+#: src/preview.c:199 src/preview.c:246
+msgid "Select a file to preview it."
+msgstr ""
+
+#: src/archive.c:43 src/archive.c:163 src/archive.c:165 src/archive.c:179
+msgid "Cannot extract"
+msgstr ""
+
+#: src/archive.c:43 src/archive.c:206 src/archive.c:218 src/archive.c:257
+msgid "Cannot compress"
+msgstr ""
+
+#: src/archive.c:81
+msgid "The tool reported an error"
+msgstr ""
+
+#: src/archive.c:163
+msgid "Only files on this computer can be extracted."
+msgstr ""
+
+#: src/archive.c:177
+msgid "Extracting"
+msgstr ""
+
+#: src/archive.c:179
+msgid "Install libarchive (bsdtar) to extract this file."
+msgstr ""
+
+#: src/archive.c:206
+msgid "Select items from one folder."
+msgstr ""
+
+#: src/archive.c:218
+msgid "Only files on this computer can be compressed."
+msgstr ""
+
+#: src/archive.c:218 src/archive.c:257
+msgid "Install libarchive (bsdtar) or zip."
+msgstr ""
+
+#: src/archive.c:243
+msgid "Compressing"
+msgstr ""
+
+#: src/archive.c:260
+msgid "Compress"
+msgstr ""
+
+#: src/archive.c:261
+msgid "_Compress"
+msgstr ""
+
+#: src/archive.c:269
+msgid "Archive"
+msgstr ""
+
+#: src/archive.c:275
+msgid "Archive name:"
+msgstr ""
+
+#: src/rename.c:64
+msgid "A name is empty or contains “/”."
+msgstr ""
+
+#: src/rename.c:66
+msgid "Two items would get the same name."
+msgstr ""
+
+#: src/rename.c:88
+msgid "A name is already used in this folder."
+msgstr ""
+
+#: src/rename.c:184
+msgid "Rename items"
+msgstr ""
+
+#: src/rename.c:185
+msgid "_Rename"
+msgstr ""
+
+#: src/rename.c:194
+msgid "Find and replace"
+msgstr ""
+
+#: src/rename.c:195
+msgid "Number sequence"
+msgstr ""
+
+#: src/rename.c:208
+msgid "Find:"
+msgstr ""
+
+#: src/rename.c:210
+msgid "Replace with:"
+msgstr ""
+
+#: src/rename.c:219
+msgid "Item {n}"
+msgstr ""
+
+#: src/rename.c:224
+msgid "Name ({n} = number):"
+msgstr ""
+
+#: src/rename.c:226
+msgid "Start at:"
+msgstr ""
+
+#: src/rename.c:228
+msgid "Digits:"
+msgstr ""
+
+#: src/rename.c:234
+msgid "Current name"
+msgstr ""
+
+#: src/rename.c:235
+msgid "New name"
 msgstr ""

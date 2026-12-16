@@ -1,13 +1,116 @@
 /* Properties window: details, folder size (measured in the background), permissions. */
 #include "nema-files.h"
 #include <unistd.h>
+#include <pwd.h>
+#include <grp.h>
+#include <sys/stat.h>
 
 typedef struct {
     GFile     *file;
     guint32    mode;
     GtkWidget *bits[9];     /* owner, group, others x read, write, execute */
     gboolean   editable;
+    gboolean   is_dir;
+    guint32    uid, gid;
+    GtkWidget *owner_entry, *group_entry, *recurse;
 } Props;
+
+/* name or number -> id; FALSE when it names nobody */
+static gboolean parse_id(const char *text, gboolean group, guint32 *out)
+{
+    char *end;
+    if (!text || !*text)
+        return FALSE;
+    unsigned long n = strtoul(text, &end, 10);
+    if (!*end) {
+        *out = (guint32)n;
+        return TRUE;
+    }
+    if (group) {
+        struct group *g = getgrnam(text);
+        if (g) { *out = g->gr_gid; return TRUE; }
+    } else {
+        struct passwd *u = getpwnam(text);
+        if (u) { *out = u->pw_uid; return TRUE; }
+    }
+    return FALSE;
+}
+
+/* ---- "apply to enclosed items", in a worker thread ---- */
+typedef struct {
+    GFile  *root;
+    guint32 dir_bits, rw_mask;     /* permission bits chosen in the dialog */
+    gboolean set_owner, set_group;
+    guint32 uid, gid;
+    guint   failed;
+    char   *first_error;
+} Apply;
+
+static void apply_tree(Apply *a, GFile *dir)
+{
+    GFileEnumerator *en = g_file_enumerate_children(dir, "standard::name,standard::type,unix::mode",
+                              G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
+    if (!en)
+        return;
+    for (;;) {
+        GFileInfo *info = NULL;
+        GFile *child = NULL;
+        if (!g_file_enumerator_iterate(en, &info, &child, NULL, NULL) || !info)
+            break;
+        GFileType t = g_file_info_get_file_type(info);
+        if (t == G_FILE_TYPE_SYMBOLIC_LINK)       /* never follow or change links */
+            continue;
+        GError *e = NULL;
+        guint32 old = g_file_info_get_attribute_uint32(info, G_FILE_ATTRIBUTE_UNIX_MODE);
+        guint32 mode = t == G_FILE_TYPE_DIRECTORY
+            ? (old & ~0777u) | a->dir_bits
+            : (old & ~0666u) | (a->dir_bits & 0666u);   /* files: only read/write follow the dialog, execute stays as it was */
+        if (mode != old && !g_file_set_attribute_uint32(child, G_FILE_ATTRIBUTE_UNIX_MODE, mode, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, &e)) {
+            a->failed++;
+            if (!a->first_error)
+                a->first_error = g_strdup(e->message);
+            g_clear_error(&e);
+        }
+        if (a->set_owner && !g_file_set_attribute_uint32(child, G_FILE_ATTRIBUTE_UNIX_UID, a->uid, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, &e)) {
+            a->failed++;
+            if (!a->first_error)
+                a->first_error = g_strdup(e->message);
+            g_clear_error(&e);
+        }
+        if (a->set_group && !g_file_set_attribute_uint32(child, G_FILE_ATTRIBUTE_UNIX_GID, a->gid, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, &e)) {
+            a->failed++;
+            if (!a->first_error)
+                a->first_error = g_strdup(e->message);
+            g_clear_error(&e);
+        }
+        if (t == G_FILE_TYPE_DIRECTORY)
+            apply_tree(a, child);
+    }
+    g_object_unref(en);
+}
+
+static void apply_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
+{
+    (void)src; (void)c;
+    apply_tree(data, ((Apply *)data)->root);
+    g_task_return_boolean(task, TRUE);
+}
+
+static void apply_done(GObject *src, GAsyncResult *res, gpointer data)
+{
+    (void)src; (void)res;
+    Apply *a = data;
+    if (a->failed) {
+        char *msg = g_strdup_printf(ngettext("%u item could not be changed.\n%s", "%u items could not be changed.\n%s", a->failed),
+                                    a->failed, a->first_error ? a->first_error : "");
+        nf_error(NULL, _("Cannot change the permissions"), msg);
+        g_free(msg);
+    }
+    g_object_unref(a->root);
+    g_free(a->first_error);
+    g_free(a);
+    g_application_release(g_application_get_default());
+}
 
 static void props_free(Props *p)
 {
@@ -59,18 +162,59 @@ static GtkWidget *row(GtkWidget *grid, int r, const char *name, const char *valu
 static void on_response(GtkDialog *d, int response, Props *p)
 {
     if (response == GTK_RESPONSE_OK && p->editable) {
+        GtkWindow *parent = gtk_window_get_transient_for(GTK_WINDOW(d));
         guint32 bits = 0;
         for (int i = 0; i < 9; i++)
             if (gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->bits[i])))
                 bits |= 0400 >> i;
         guint32 mode = (p->mode & ~0777u) | bits;
-        if (mode != p->mode) {
-            GError *error = NULL;
-            if (!g_file_set_attribute_uint32(p->file, G_FILE_ATTRIBUTE_UNIX_MODE, mode,
-                                             G_FILE_QUERY_INFO_NONE, NULL, &error))
-                nf_error(gtk_window_get_transient_for(GTK_WINDOW(d)), _("Cannot change the permissions"),
-                         error->message);
+        GError *error = NULL;
+        if (mode != p->mode &&
+            !g_file_set_attribute_uint32(p->file, G_FILE_ATTRIBUTE_UNIX_MODE, mode, G_FILE_QUERY_INFO_NONE, NULL, &error)) {
+            nf_error(parent, _("Cannot change the permissions"), error->message);
             g_clear_error(&error);
+        }
+
+        guint32 uid = p->uid, gid = p->gid;
+        gboolean set_owner = FALSE, set_group = FALSE;
+        if (gtk_widget_get_sensitive(p->owner_entry)) {
+            const char *t = gtk_entry_get_text(GTK_ENTRY(p->owner_entry));
+            if (!parse_id(t, FALSE, &uid))
+                nf_error(parent, _("Cannot change the owner"), t);
+            else
+                set_owner = uid != p->uid;
+        }
+        const char *gt = gtk_entry_get_text(GTK_ENTRY(p->group_entry));
+        if (!parse_id(gt, TRUE, &gid))
+            nf_error(parent, _("Cannot change the group"), gt);
+        else
+            set_group = gid != p->gid;
+        if (set_owner &&
+            !g_file_set_attribute_uint32(p->file, G_FILE_ATTRIBUTE_UNIX_UID, uid, G_FILE_QUERY_INFO_NONE, NULL, &error)) {
+            nf_error(parent, _("Cannot change the owner"), error->message);
+            g_clear_error(&error);
+            set_owner = FALSE;
+        }
+        if (set_group &&
+            !g_file_set_attribute_uint32(p->file, G_FILE_ATTRIBUTE_UNIX_GID, gid, G_FILE_QUERY_INFO_NONE, NULL, &error)) {
+            nf_error(parent, _("Cannot change the group"), error->message);
+            g_clear_error(&error);
+            set_group = FALSE;
+        }
+
+        if (p->is_dir && gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(p->recurse))) {
+            Apply *a = g_new0(Apply, 1);
+            a->root = g_object_ref(p->file);
+            a->dir_bits = bits;
+            a->set_owner = set_owner;
+            a->set_group = set_group;
+            a->uid = uid;
+            a->gid = gid;
+            g_application_hold(g_application_get_default());
+            GTask *t = g_task_new(NULL, NULL, apply_done, a);
+            g_task_set_task_data(t, a, NULL);
+            g_task_run_in_thread(t, apply_thread);
+            g_object_unref(t);
         }
     }
     gtk_widget_destroy(GTK_WIDGET(d));
@@ -80,7 +224,7 @@ static void on_response(GtkDialog *d, int response, Props *p)
 void nf_properties(GtkWindow *parent, GFile *file)
 {
     GFileInfo *i = g_file_query_info(file,
-        "standard::*,time::modified,time::access,unix::mode,unix::uid,owner::user,owner::group",
+        "standard::*,time::modified,time::access,unix::mode,unix::uid,unix::gid,owner::user,owner::group,filesystem::free",
         G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
     if (!i)
         return;
@@ -90,6 +234,9 @@ void nf_properties(GtkWindow *parent, GFile *file)
     Props *p = g_new0(Props, 1);
     p->file = g_object_ref(file);
     p->mode = g_file_info_get_attribute_uint32(i, G_FILE_ATTRIBUTE_UNIX_MODE);
+    p->uid = g_file_info_get_attribute_uint32(i, G_FILE_ATTRIBUTE_UNIX_UID);
+    p->gid = g_file_info_get_attribute_uint32(i, G_FILE_ATTRIBUTE_UNIX_GID);
+    p->is_dir = is_dir;
     p->editable = g_file_info_has_attribute(i, G_FILE_ATTRIBUTE_UNIX_MODE) && !is_link
                && g_file_is_native(file)
                && (geteuid() == 0 || geteuid() == g_file_info_get_attribute_uint32(i, G_FILE_ATTRIBUTE_UNIX_UID));
@@ -131,7 +278,29 @@ void nf_properties(GtkWindow *parent, GFile *file)
     row(grid, r++, _("Location"), where, NULL);
     row(grid, r++, _("Modified"), times[0], NULL);
     row(grid, r++, _("Accessed"), times[1], NULL);
-    row(grid, r++, _("Owner"), owner, NULL);
+    if (p->editable) {
+        const char *uname = user ? user : "";
+        const char *gname = group ? group : "";
+        GtkWidget *k1 = gtk_label_new(_("Owner")), *k2 = gtk_label_new(_("Group"));
+        gtk_label_set_xalign(GTK_LABEL(k1), 0);
+        gtk_label_set_xalign(GTK_LABEL(k2), 0);
+        p->owner_entry = gtk_entry_new();
+        p->group_entry = gtk_entry_new();
+        gtk_entry_set_text(GTK_ENTRY(p->owner_entry), uname);
+        gtk_entry_set_text(GTK_ENTRY(p->group_entry), gname);
+        gtk_widget_set_sensitive(p->owner_entry, geteuid() == 0);   /* only root may give a file away */
+        gtk_grid_attach(GTK_GRID(grid), k1, 0, r, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), p->owner_entry, 1, r++, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), k2, 0, r, 1, 1);
+        gtk_grid_attach(GTK_GRID(grid), p->group_entry, 1, r++, 1, 1);
+    } else {
+        row(grid, r++, _("Owner"), owner, NULL);
+    }
+    if (g_file_info_has_attribute(i, G_FILE_ATTRIBUTE_FILESYSTEM_FREE)) {
+        char *fr = g_format_size(g_file_info_get_attribute_uint64(i, G_FILE_ATTRIBUTE_FILESYSTEM_FREE));
+        row(grid, r++, _("Free space on this disk"), fr, NULL);
+        g_free(fr);
+    }
 
     if (is_dir) {
         GCancellable *cancel = g_cancellable_new();
@@ -167,6 +336,10 @@ void nf_properties(GtkWindow *parent, GFile *file)
             }
         }
         gtk_box_pack_start(GTK_BOX(box), frame, FALSE, FALSE, 0);
+        if (is_dir && p->editable) {
+            p->recurse = gtk_check_button_new_with_label(_("Apply to enclosed items"));
+            gtk_box_pack_start(GTK_BOX(box), p->recurse, FALSE, FALSE, 0);
+        }
     } else {
         p->editable = FALSE;
     }

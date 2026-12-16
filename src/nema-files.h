@@ -2,22 +2,26 @@
 #include <gtk/gtk.h>
 #include <glib/gi18n.h>
 #include <string.h>
+#include <errno.h>
 
-#define NF_VERSION "0.2.0"
+#define NF_VERSION "0.3.0"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
     int      width, height, sidebar;
-    gboolean maximized, hidden, icons, sort_desc;
+    gboolean maximized, hidden, icons, sort_desc, search_sub, preview, sb_hide_desktop, sb_hide_trash;
     char    *sort;                 /* name, size, type or modified */
+    char   **recent;               /* recently visited folders (URIs), newest first */
 } NfSettings;
 
 NfSettings *nf_settings(void);
 void        nf_settings_load(void);
-void        nf_settings_save(void);
+gboolean    nf_settings_save(void);
+void        nf_settings_add_recent(const char *uri);
+#define NF_RECENT_MAX 12
 
 /* ---- file operations (ops.c) ---- */
-typedef enum { NF_COPY, NF_MOVE, NF_TRASH, NF_DELETE, NF_RESTORE, NF_UNDO } NfOpKind;
+typedef enum { NF_COPY, NF_MOVE, NF_TRASH, NF_DELETE, NF_RESTORE, NF_UNDO, NF_REDO } NfOpKind;
 
 /* what the user chose when a name already exists */
 typedef enum { NF_C_SKIP, NF_C_BOTH, NF_C_REPLACE, NF_C_CANCEL } NfConflict;
@@ -27,6 +31,9 @@ void nf_ops_start(GtkWindow *parent, NfOpKind kind, GList *files, GFile *dest);
 
 /* undo: the last copy, move, trash, restore, rename or create */
 void        nf_ops_undo(GtkWindow *parent);
+void        nf_ops_redo(GtkWindow *parent);
+const char *nf_redo_label(void);                 /* NULL when there is nothing to redo */
+void        nf_undo_push_renames(GList *renamed, GList *originals);
 const char *nf_undo_label(void);                 /* NULL when there is nothing to undo */
 void        nf_undo_push_rename(GFile *renamed, GFile *original);
 void        nf_undo_push_created(GFile *created);
@@ -40,6 +47,19 @@ void nf_clipboard_paste(GtkWindow *parent, GFile *dest);
 
 /* ---- properties dialog (props.c) ---- */
 void nf_properties(GtkWindow *parent, GFile *file);
+
+/* ---- archives (archive.c) ---- */
+gboolean nf_archive_is_archive(const char *content_type, const char *name);
+void     nf_archive_extract(GtkWindow *parent, GFile *archive, GFile *dir);
+void     nf_archive_compress(GtkWindow *parent, GList *files, GFile *dir);
+gboolean nf_archive_compress_named(GtkWindow *parent, GList *files, GFile *dir, const char *name, const char *format);
+
+/* ---- batch rename (rename.c) ---- */
+void nf_batch_rename(GtkWindow *parent, GList *files);
+
+/* ---- preview pane (preview.c) ---- */
+GtkWidget *nf_preview_new(void);
+void       nf_preview_show(GtkWidget *preview, GFile *file);   /* NULL clears it */
 
 /* ---- one tab (view.c) ---- */
 typedef struct _NfView NfView;
@@ -58,7 +78,7 @@ gboolean   nf_view_can_back(NfView *v);
 gboolean   nf_view_can_forward(NfView *v);
 void       nf_view_set_hidden(NfView *v, gboolean show);
 void       nf_view_set_icons(NfView *v, gboolean icons);
-void       nf_view_set_filter(NfView *v, const char *text);
+void       nf_view_set_filter(NfView *v, const char *text, gboolean recursive);   /* recursive: look in subfolders too */
 GList     *nf_view_selected(NfView *v);          /* GFile*, free with g_object_unref */
 void       nf_view_select_all(NfView *v);
 void       nf_view_open_selected(NfView *v);

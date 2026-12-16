@@ -5,7 +5,7 @@ CFLAGS  ?= -O2
 override CFLAGS  += -std=gnu11 -Wall -Wextra $(shell pkg-config --cflags gtk+-3.0)
 override CPPFLAGS += -DLOCALEDIR=\"$(PREFIX)/share/locale\"
 override LDLIBS  += $(shell pkg-config --libs gtk+-3.0)
-SRC = src/main.c src/window.c src/view.c src/ops.c src/clipboard.c src/settings.c src/props.c
+SRC = src/main.c src/window.c src/view.c src/ops.c src/clipboard.c src/settings.c src/props.c src/preview.c src/archive.c src/rename.c
 LANGS = ar
 
 all: nema-files $(LANGS:%=po/%.mo)

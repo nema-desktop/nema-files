@@ -21,12 +21,15 @@ struct _NfView {
     GtkWidget    *drag_w;
     guint         thumbs;         /* thumbnails requested for this folder */
     GHashTable   *reselect;
-    char          status[160];
+    gboolean      searching, search_limited;
+    char         *free_text;      /* free space of the disk this folder is on */
+    char          status[200];
     NfViewNotify  changed;
     gpointer      data;
 };
 
 static void load(NfView *v);
+static void query_free_space(NfView *v);
 static void detach(NfView *v);
 static void attach(NfView *v);
 
@@ -38,10 +41,19 @@ static void update_status(NfView *v)
     GList *sel = nf_view_selected(v);
     int n = g_list_length(sel);
     g_list_free_full(sel, g_object_unref);
+    char text[120];
     if (n)
-        g_snprintf(v->status, sizeof v->status, _("%d of %d selected"), n, items);
+        g_snprintf(text, sizeof text, _("%d of %d selected"), n, items);
+    else if (v->searching && v->search_limited)
+        g_snprintf(text, sizeof text, _("First %d results shown"), items);
+    else if (v->searching)
+        g_snprintf(text, sizeof text, ngettext("%d result", "%d results", items), items);
     else
-        g_snprintf(v->status, sizeof v->status, ngettext("%d item", "%d items", items), items);
+        g_snprintf(text, sizeof text, ngettext("%d item", "%d items", items), items);
+    if (v->free_text)
+        g_snprintf(v->status, sizeof v->status, _("%s · %s free"), text, v->free_text);
+    else
+        g_strlcpy(v->status, text, sizeof v->status);
     notify(v);
 }
 
@@ -161,7 +173,7 @@ static void icon_data(GtkCellLayout *layout, GtkCellRenderer *cell, GtkTreeModel
     g_clear_object(&icon);
 }
 
-static void add_row(NfView *v, GFileInfo *info)
+static void add_row_in(NfView *v, GFileInfo *info, GFile *parent, const char *shown_name)
 {
     gboolean hidden = g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN)
                    || g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_BACKUP);
@@ -178,9 +190,9 @@ static void add_row(NfView *v, GFileInfo *info)
 
     /* computer:/// and network:/// entries point somewhere else */
     const char *target = g_file_info_get_attribute_string(info, G_FILE_ATTRIBUTE_STANDARD_TARGET_URI);
-    GFile *file = target && !g_file_has_uri_scheme(v->dir, "trash")
+    GFile *file = target && !g_file_has_uri_scheme(parent, "trash")
                 ? g_file_new_for_uri(target)
-                : g_file_get_child(v->dir, g_file_info_get_name(info));
+                : g_file_get_child(parent, g_file_info_get_name(info));
     if (g_file_info_get_file_type(info) == G_FILE_TYPE_MOUNTABLE ||
         g_file_info_get_file_type(info) == G_FILE_TYPE_SHORTCUT)
         is_dir = TRUE;
@@ -188,7 +200,7 @@ static void add_row(NfView *v, GFileInfo *info)
     GtkTreeIter row;
     gtk_list_store_append(v->store, &row);
     gtk_list_store_set(v->store, &row,
-        C_ICON, g_file_info_get_icon(info), C_NAME, g_file_info_get_display_name(info),
+        C_ICON, g_file_info_get_icon(info), C_NAME, shown_name ? shown_name : g_file_info_get_display_name(info),
         C_SIZE_TEXT, size_text, C_TYPE, type, C_TIME_TEXT, time_text,
         C_SIZE, (gint64)size, C_TIME, mtime, C_ISDIR, is_dir, C_FILE, file, -1);
     if (!is_dir && ctype && g_str_has_prefix(ctype, "image/") && (guint64)size < NF_THUMB_FILE)
@@ -200,6 +212,11 @@ static void add_row(NfView *v, GFileInfo *info)
     g_free(type);
     g_free(size_text);
     g_free(time_text);
+}
+
+static void add_row(NfView *v, GFileInfo *info)
+{
+    add_row_in(v, info, v->dir, NULL);
 }
 
 static void on_batch(GObject *src, GAsyncResult *res, gpointer data)
@@ -228,11 +245,51 @@ static void on_batch(GObject *src, GAsyncResult *res, gpointer data)
     g_file_enumerator_next_files_async(l->en, 200, G_PRIORITY_DEFAULT, l->cancel, on_batch, l);
 }
 
+/* ---- a place that is not mounted yet: mount it (asks for a password if needed), then load again ---- */
+typedef struct { NfView *v; GCancellable *cancel; } MountJob;
+
+static void on_mounted(GObject *src, GAsyncResult *res, gpointer data)
+{
+    MountJob *j = data;
+    GError *error = NULL;
+    gboolean ok = g_file_mount_enclosing_volume_finish(G_FILE(src), res, &error);
+    if (!g_cancellable_is_cancelled(j->cancel)) {
+        if (ok || g_error_matches(error, G_IO_ERROR, G_IO_ERROR_ALREADY_MOUNTED))
+            load(j->v);
+        else {
+            g_snprintf(j->v->status, sizeof j->v->status, "%s", error->message);
+            notify(j->v);
+        }
+    }
+    g_clear_error(&error);
+    g_object_unref(j->cancel);
+    g_free(j);
+}
+
+static void mount_then_reload(NfView *v, GCancellable *cancel)
+{
+    GtkWidget *top = gtk_widget_get_toplevel(v->stack);
+    GMountOperation *mo = gtk_mount_operation_new(GTK_IS_WINDOW(top) ? GTK_WINDOW(top) : NULL);
+    MountJob *j = g_new0(MountJob, 1);
+    j->v = v;
+    j->cancel = g_object_ref(cancel);
+    g_strlcpy(v->status, _("Connecting…"), sizeof v->status);
+    notify(v);
+    g_file_mount_enclosing_volume(v->dir, G_MOUNT_MOUNT_NONE, mo, cancel, on_mounted, j);
+    g_object_unref(mo);
+}
+
 static void on_enumerate(GObject *src, GAsyncResult *res, gpointer data)
 {
     Load *l = data;
     GError *error = NULL;
     l->en = g_file_enumerate_children_finish(G_FILE(src), res, &error);
+    if (!l->en && !g_cancellable_is_cancelled(l->cancel) && g_error_matches(error, G_IO_ERROR, G_IO_ERROR_NOT_MOUNTED)) {
+        mount_then_reload(l->v, l->cancel);   /* smb://, an unmounted disk, a phone... */
+        g_clear_error(&error);
+        load_free(l);
+        return;
+    }
     if (!l->en || g_cancellable_is_cancelled(l->cancel)) {
         if (!g_cancellable_is_cancelled(l->cancel)) {
             g_snprintf(l->v->status, sizeof l->v->status, "%s", error->message);
@@ -243,6 +300,160 @@ static void on_enumerate(GObject *src, GAsyncResult *res, gpointer data)
         return;
     }
     g_file_enumerator_next_files_async(l->en, 200, G_PRIORITY_DEFAULT, l->cancel, on_batch, l);
+}
+
+/* ---- search in this folder and everything below it ---- */
+#define NF_SEARCH_MAX 5000
+
+typedef struct { GFileInfo *info; GFile *parent; char *rel; } Hit;
+
+typedef struct {
+    NfView       *v;               /* only touched in the main thread, and only if not cancelled */
+    GCancellable *cancel;
+    GFile        *root;
+    char         *needle;          /* case-folded */
+    gboolean      hidden, last, limited;
+    GList        *hits;            /* Hit*, handed over in batches */
+} Search;
+
+static void hit_free(gpointer p)
+{
+    Hit *h = p;
+    g_object_unref(h->info);
+    g_object_unref(h->parent);
+    g_free(h->rel);
+    g_free(h);
+}
+
+static gboolean search_deliver(gpointer data)
+{
+    Search *s = data;
+    if (!g_cancellable_is_cancelled(s->cancel)) {
+        for (GList *l = s->hits; l; l = l->next) {
+            Hit *h = l->data;
+            add_row_in(s->v, h->info, h->parent, h->rel);
+        }
+        if (s->last) {
+            s->v->search_limited = s->limited;
+        }
+        update_status(s->v);
+    }
+    g_list_free_full(s->hits, hit_free);
+    s->hits = NULL;
+    g_object_unref(s->cancel);
+    g_object_unref(s->root);
+    g_free(s->needle);
+    g_free(s);
+    return G_SOURCE_REMOVE;
+}
+
+/* hands the hits found so far to the main thread; a fresh Search-sized carrier keeps the thread free to go on */
+static void search_flush(Search *s, GList **hits, gboolean last, gboolean limited)
+{
+    Search *b = g_new0(Search, 1);
+    *b = *s;
+    b->hits = g_list_reverse(*hits);
+    b->last = last;
+    b->limited = limited;
+    b->cancel = g_object_ref(s->cancel);      /* every carrier owns its own references */
+    b->root = g_object_ref(s->root);
+    b->needle = g_strdup(s->needle);
+    *hits = NULL;
+    g_idle_add(search_deliver, b);
+}
+
+static void search_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
+{
+    (void)src; (void)c;
+    Search *s = data;
+    GQueue todo = G_QUEUE_INIT;
+    g_queue_push_tail(&todo, g_object_ref(s->root));
+    GList *hits = NULL;
+    guint found = 0, pending = 0;
+    gboolean limited = FALSE;
+
+    while (!g_queue_is_empty(&todo) && !limited && !g_cancellable_is_cancelled(s->cancel)) {
+        GFile *dir = g_queue_pop_head(&todo);
+        GFileEnumerator *en = g_file_enumerate_children(dir, ATTRS ",id::file", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, s->cancel, NULL);
+        while (en && !limited) {
+            GFileInfo *info = NULL;
+            if (!g_file_enumerator_iterate(en, &info, NULL, s->cancel, NULL) || !info)
+                break;
+            gboolean hidden = g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_HIDDEN)
+                           || g_file_info_get_attribute_boolean(info, G_FILE_ATTRIBUTE_STANDARD_IS_BACKUP);
+            if (hidden && !s->hidden)
+                continue;
+            const char *name = g_file_info_get_display_name(info);
+            char *fold = g_utf8_casefold(name, -1);
+            if (strstr(fold, s->needle)) {
+                char *rel_dir = g_file_get_relative_path(s->root, dir);
+                char *rel = rel_dir && *rel_dir ? g_strconcat(rel_dir, "/", name, NULL) : g_strdup(name);
+                Hit *h = g_new0(Hit, 1);
+                h->info = g_object_ref(info);
+                h->parent = g_object_ref(dir);
+                h->rel = rel;
+                hits = g_list_prepend(hits, h);
+                g_free(rel_dir);
+                if (++found >= NF_SEARCH_MAX)
+                    limited = TRUE;
+                if (++pending >= 100) {
+                    search_flush(s, &hits, FALSE, FALSE);
+                    pending = 0;
+                }
+            }
+            g_free(fold);
+            if (g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY) {   /* symlinks are not directories here: never followed */
+                GFile *child = g_file_get_child(dir, g_file_info_get_name(info));
+                g_queue_push_tail(&todo, child);
+            }
+        }
+        g_clear_object(&en);
+        g_object_unref(dir);
+    }
+    g_queue_clear_full(&todo, g_object_unref);
+    search_flush(s, &hits, TRUE, limited);
+    g_task_return_boolean(task, TRUE);
+}
+
+static void search_free(gpointer p)
+{
+    Search *s = p;
+    g_object_unref(s->cancel);
+    g_object_unref(s->root);
+    g_free(s->needle);
+    g_free(s);
+}
+
+static void search_done(GObject *src, GAsyncResult *res, gpointer data)
+{
+    (void)src; (void)res; (void)data;   /* the last batch frees the job */
+}
+
+static void start_search(NfView *v, const char *text)
+{
+    if (v->cancel) {
+        g_cancellable_cancel(v->cancel);
+        g_object_unref(v->cancel);
+    }
+    v->cancel = g_cancellable_new();
+    detach(v);
+    gtk_list_store_clear(v->store);
+    attach(v);
+    v->thumbs = 0;
+    v->searching = TRUE;
+    v->search_limited = FALSE;
+    g_strlcpy(v->status, _("Searching…"), sizeof v->status);
+    notify(v);
+    Search *s = g_new0(Search, 1);
+    s->v = v;
+    s->cancel = g_object_ref(v->cancel);
+    s->root = g_object_ref(v->dir);
+    s->needle = g_utf8_casefold(text, -1);
+    s->hidden = v->hidden;
+    GTask *t = g_task_new(NULL, NULL, search_done, NULL);
+    g_task_set_task_data(t, s, search_free);
+    g_task_run_in_thread(t, search_thread);
+    g_object_unref(t);
 }
 
 /* GTK's filter+sort stack dislikes rows vanishing under a live view */
@@ -261,6 +472,25 @@ static void attach(NfView *v)
     v->clearing = FALSE;
 }
 
+static void on_free(GObject *src, GAsyncResult *res, gpointer data)
+{
+    NfView *v = data;     /* the cancellable guards it: see on_destroy */
+    GFileInfo *i = g_file_query_filesystem_info_finish(G_FILE(src), res, NULL);
+    if (i) {
+        g_free(v->free_text);
+        v->free_text = g_file_info_has_attribute(i, G_FILE_ATTRIBUTE_FILESYSTEM_FREE)
+            ? g_format_size(g_file_info_get_attribute_uint64(i, G_FILE_ATTRIBUTE_FILESYSTEM_FREE)) : NULL;
+        update_status(v);
+        g_object_unref(i);
+    }
+}
+
+static void query_free_space(NfView *v)
+{
+    g_clear_pointer(&v->free_text, g_free);
+    g_file_query_filesystem_info_async(v->dir, G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, v->cancel, on_free, v);
+}
+
 static void load(NfView *v)
 {
     if (v->cancel) {
@@ -274,6 +504,8 @@ static void load(NfView *v)
     attach(v);
     g_strlcpy(v->status, _("Loading…"), sizeof v->status);
     v->thumbs = 0;
+    v->searching = v->search_limited = FALSE;
+    query_free_space(v);
     Load *l = g_new0(Load, 1);
     l->v = v;
     l->cancel = g_object_ref(v->cancel);
@@ -285,7 +517,8 @@ static gboolean reload_later(gpointer data)
 {
     NfView *v = data;
     v->reload_id = 0;
-    nf_view_reload(v);
+    if (!v->searching)      /* a reload would end the search */
+        nf_view_reload(v);
     return G_SOURCE_REMOVE;
 }
 
@@ -833,6 +1066,7 @@ static void on_destroy(GtkWidget *w, NfView *v)
     g_list_free_full(v->forward, g_object_unref);
     g_clear_pointer(&v->reselect, g_hash_table_destroy);
     g_free(v->needle);
+    g_free(v->free_text);
     g_free(v);
 }
 
@@ -935,9 +1169,23 @@ void nf_view_set_icons(NfView *v, gboolean icons)
     update_status(v);
 }
 
-void nf_view_set_filter(NfView *v, const char *text)
+void nf_view_set_filter(NfView *v, const char *text, gboolean recursive)
 {
+    gboolean want_search = recursive && text && *text;
     g_free(v->needle);
+    v->needle = NULL;
+    if (want_search) {
+        detach(v);
+        gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(v->filter));
+        attach(v);
+        start_search(v, text);
+        return;
+    }
+    if (v->searching) {          /* leaving a search: show the folder again */
+        v->needle = text && *text ? g_utf8_casefold(text, -1) : NULL;
+        load(v);
+        return;
+    }
     v->needle = text && *text ? g_utf8_casefold(text, -1) : NULL;
     detach(v);
     gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(v->filter));

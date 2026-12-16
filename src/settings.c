@@ -1,7 +1,7 @@
 /* View settings that survive a restart. Plain INI file, written atomically. */
 #include "nema-files.h"
 
-static NfSettings S = { 960, 600, 190, FALSE, FALSE, FALSE, FALSE, NULL };
+static NfSettings S = { .width = 960, .height = 600, .sidebar = 190, .search_sub = TRUE };
 
 NfSettings *nf_settings(void)
 {
@@ -50,6 +50,12 @@ void nf_settings_load(void)
         s->hidden    = get_bool(kf, "view", "show-hidden", FALSE);
         s->icons     = get_bool(kf, "view", "icon-view", FALSE);
         s->sort_desc = get_bool(kf, "view", "sort-descending", FALSE);
+        s->search_sub = get_bool(kf, "view", "search-subfolders", TRUE);
+        s->preview   = get_bool(kf, "view", "preview", FALSE);
+        s->sb_hide_desktop = get_bool(kf, "sidebar", "hide-desktop", FALSE);
+        s->sb_hide_trash   = get_bool(kf, "sidebar", "hide-trash", FALSE);
+        g_strfreev(s->recent);
+        s->recent = g_key_file_get_string_list(kf, "history", "recent", NULL, NULL);
         char *sort = g_key_file_get_string(kf, "view", "sort", NULL);
         if (sort && (!strcmp(sort, "name") || !strcmp(sort, "size") ||
                      !strcmp(sort, "type") || !strcmp(sort, "modified"))) {
@@ -63,7 +69,7 @@ void nf_settings_load(void)
     g_key_file_free(kf);
 }
 
-void nf_settings_save(void)
+gboolean nf_settings_save(void)
 {
     NfSettings *s = nf_settings();
     GKeyFile *kf = g_key_file_new();
@@ -75,15 +81,50 @@ void nf_settings_save(void)
     g_key_file_set_boolean(kf, "view", "icon-view", s->icons);
     g_key_file_set_string(kf, "view", "sort", s->sort);
     g_key_file_set_boolean(kf, "view", "sort-descending", s->sort_desc);
+    g_key_file_set_boolean(kf, "view", "search-subfolders", s->search_sub);
+    g_key_file_set_boolean(kf, "view", "preview", s->preview);
+    g_key_file_set_boolean(kf, "sidebar", "hide-desktop", s->sb_hide_desktop);
+    g_key_file_set_boolean(kf, "sidebar", "hide-trash", s->sb_hide_trash);
+    if (s->recent)
+        g_key_file_set_string_list(kf, "history", "recent", (const char *const *)s->recent, g_strv_length(s->recent));
 
     char *path = settings_path();
     char *dir = g_path_get_dirname(path);
     g_mkdir_with_parents(dir, 0700);
     gsize len;
     char *data = g_key_file_to_data(kf, &len, NULL);
-    g_file_set_contents(path, data, len, NULL);
+    GError *err = NULL;
+    gboolean ok = g_file_set_contents(path, data, len, &err);
+    if (!ok) {  /* say it once: otherwise every window close would repeat the same complaint */
+        static gboolean told;
+        g_warning("settings not saved: %s", err->message);
+        if (!told) {
+            told = TRUE;
+            char *detail = g_strdup_printf("%s\n%s", path, err->message);
+            GApplication *app = g_application_get_default();
+            nf_error(app && GTK_IS_APPLICATION(app) ? gtk_application_get_active_window(GTK_APPLICATION(app)) : NULL,
+                     _("Settings could not be saved"), detail);
+            g_free(detail);
+        }
+        g_error_free(err);
+    }
     g_free(data);
     g_free(dir);
     g_free(path);
     g_key_file_free(kf);
+    return ok;
+}
+
+/* newest first, no duplicates, at most NF_RECENT_MAX */
+void nf_settings_add_recent(const char *uri)
+{
+    NfSettings *s = nf_settings();
+    GPtrArray *a = g_ptr_array_new();
+    g_ptr_array_add(a, g_strdup(uri));
+    for (guint i = 0; s->recent && s->recent[i] && a->len < NF_RECENT_MAX; i++)
+        if (strcmp(s->recent[i], uri))
+            g_ptr_array_add(a, g_strdup(s->recent[i]));
+    g_ptr_array_add(a, NULL);
+    g_strfreev(s->recent);
+    s->recent = (char **)g_ptr_array_free(a, FALSE);
 }
