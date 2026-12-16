@@ -3,7 +3,7 @@ msgid ""
 msgstr ""
 "Project-Id-Version: nema-files 0.4.0\n"
 "Report-Msgid-Bugs-To: \n"
-"POT-Creation-Date: 2026-12-16 09:21+0200\n"
+"POT-Creation-Date: 2026-12-16 09:38+0200\n"
 "PO-Revision-Date: 2026-12-15 08:00+0200\n"
 "Last-Translator: Helwan Linux\n"
 "Language-Team: Arabic\n"
@@ -13,53 +13,53 @@ msgstr ""
 "Content-Transfer-Encoding: 8bit\n"
 "Plural-Forms: nplurals=6; plural=n==0 ? 0 : n==1 ? 1 : n==2 ? 2 : n%100>=3 && n%100<=10 ? 3 : n%100>=11 ? 4 : 5;\n"
 
-#: src/window.c:42
+#: src/window.c:41
 msgid "Trash"
 msgstr "سلة المهملات"
 
-#: src/window.c:173 src/window.c:257 src/window.c:458 src/ops.c:340
+#: src/window.c:170 src/window.c:260 src/window.c:465 src/ops.c:340
 #: src/ops.c:880 src/props.c:245 src/archive.c:120 src/archive.c:261
-#: src/rename.c:185
+#: src/rename.c:185 src/desktop.c:573
 msgid "_Cancel"
 msgstr "إ_لغاء"
 
-#: src/window.c:173 src/props.c:247
+#: src/window.c:170 src/props.c:247
 msgid "_OK"
 msgstr "_موافق"
 
-#: src/window.c:189
+#: src/window.c:186
 msgid "Invalid name"
 msgstr "اسم غير صالح"
 
-#: src/window.c:189
+#: src/window.c:186
 msgid "A name cannot contain “/” or be “.” or “..”."
 msgstr "لا يجوز أن يحتوي الاسم على «/» أو يكون «.» أو «..»."
 
-#: src/window.c:197
+#: src/window.c:200 src/desktop.c:471
 msgid "New folder"
 msgstr "مجلد جديد"
 
-#: src/window.c:197
+#: src/window.c:200 src/desktop.c:471
 msgid "New file"
 msgstr "ملف جديد"
 
-#: src/window.c:197
+#: src/window.c:200
 msgid "New file.txt"
 msgstr "ملف جديد.txt"
 
-#: src/window.c:213
+#: src/window.c:216
 msgid "Cannot create it"
 msgstr "تعذّر الإنشاء"
 
-#: src/window.c:227 src/ops.c:104 src/ops.c:112
+#: src/window.c:230 src/ops.c:104 src/ops.c:112 src/desktop.c:501
 msgid "Rename"
 msgstr "إعادة تسمية"
 
-#: src/window.c:234 src/rename.c:161
+#: src/window.c:237 src/rename.c:161 src/desktop.c:514
 msgid "Cannot rename"
 msgstr "تعذّرت إعادة التسمية"
 
-#: src/window.c:255
+#: src/window.c:258
 #, c-format
 msgid "Permanently delete %u item?"
 msgid_plural "Permanently delete %u items?"
@@ -70,65 +70,65 @@ msgstr[3] "حذف %u عناصر نهائيًا؟"
 msgstr[4] "حذف %u عنصرًا نهائيًا؟"
 msgstr[5] "حذف %u عنصر نهائيًا؟"
 
-#: src/window.c:256
+#: src/window.c:259 src/desktop.c:572
 msgid "This cannot be undone."
 msgstr "لا يمكن التراجع عن هذا."
 
-#: src/window.c:257
+#: src/window.c:260 src/desktop.c:573
 msgid "_Delete"
 msgstr "_حذف"
 
-#: src/window.c:300
+#: src/window.c:298
 msgid "Cannot open a terminal"
 msgstr "تعذّر فتح الطرفية"
 
-#: src/window.c:322 src/view.c:690
+#: src/window.c:329 src/view.c:648 src/desktop.c:440 src/desktop.c:459
 msgid "Cannot open the file"
 msgstr "تعذّر فتح الملف"
 
-#: src/window.c:334
+#: src/window.c:341
 msgid "Always use this application for this type of file"
 msgstr "استخدم هذا البرنامج دائمًا لهذا النوع من الملفات"
 
-#: src/window.c:343
+#: src/window.c:350
 msgid "Cannot set the default application"
 msgstr "تعذّر تعيين البرنامج الافتراضي"
 
-#: src/window.c:391
+#: src/window.c:398
 msgid "Cannot add the bookmark"
 msgstr "تعذّرت إضافة العلامة"
 
-#: src/window.c:421
+#: src/window.c:428
 #, c-format
 msgid "Link to %s"
 msgstr "رابط إلى %s"
 
-#: src/window.c:424
+#: src/window.c:431
 #, c-format
 msgid "Link to %s (%d)"
 msgstr "رابط إلى %s (%d)"
 
-#: src/window.c:433
+#: src/window.c:440
 msgid "Cannot make a link"
 msgstr "تعذّر إنشاء الرابط"
 
-#: src/window.c:433
+#: src/window.c:440
 msgid "Only files on this computer can be linked."
 msgstr "يمكن إنشاء روابط للملفات الموجودة على هذا الجهاز فقط."
 
-#: src/window.c:456
+#: src/window.c:463
 msgid "Empty the trash?"
 msgstr "إفراغ سلة المهملات؟"
 
-#: src/window.c:457
+#: src/window.c:464
 msgid "All items in the trash will be deleted for good."
 msgstr "سيتم حذف كل ما في السلة نهائيًا."
 
-#: src/window.c:458
+#: src/window.c:465
 msgid "_Empty trash"
 msgstr "_إفراغ السلة"
 
-#: src/window.c:555
+#: src/window.c:562
 msgid ""
 "# Nema Files shortcuts. Restart the program after changing this file.\n"
 "# One line per command: command=accelerator. Several keys: separate with commas.\n"
@@ -144,236 +144,236 @@ msgstr ""
 "\n"
 "[shortcuts]\n"
 
-#: src/window.c:572
+#: src/window.c:579
 msgid "Cannot open the shortcuts file"
 msgstr "تعذّر فتح ملف الاختصارات"
 
-#: src/window.c:697
+#: src/window.c:696
 msgid "Connect to server"
 msgstr "الاتصال بخادم"
 
-#: src/window.c:703
+#: src/window.c:702
 msgid "Cannot connect"
 msgstr "تعذّر الاتصال"
 
-#: src/window.c:703
+#: src/window.c:702
 msgid ""
 "Enter an address such as smb://server/share, sftp://host or ftp://host."
 msgstr "اكتب عنوانًا مثل smb://server/share أو sftp://host أو ftp://host."
 
-#: src/window.c:750
+#: src/window.c:749 src/desktop.c:706
 #, c-format
 msgid "Undo: %s"
 msgstr "تراجع: %s"
 
-#: src/window.c:750 src/window.c:1086
+#: src/window.c:749 src/window.c:1085 src/desktop.c:706
 msgid "Undo"
 msgstr "تراجع"
 
-#: src/window.c:756
+#: src/window.c:755 src/desktop.c:707
 #, c-format
 msgid "Redo: %s"
 msgstr "إعادة: %s"
 
-#: src/window.c:756 src/window.c:1087
+#: src/window.c:755 src/window.c:1086 src/desktop.c:707
 msgid "Redo"
 msgstr "إعادة"
 
-#: src/window.c:786
+#: src/window.c:785
 msgid "Other application…"
 msgstr "برنامج آخر…"
 
-#: src/window.c:788
+#: src/window.c:787
 msgid "Open with"
 msgstr "فتح بواسطة"
 
-#: src/window.c:823 src/ops.c:829
+#: src/window.c:822 src/ops.c:829
 msgid "Restore"
 msgstr "استعادة"
 
-#: src/window.c:824 src/window.c:856
+#: src/window.c:823 src/window.c:855 src/desktop.c:699
 msgid "Delete permanently"
 msgstr "حذف نهائي"
 
-#: src/window.c:825 src/window.c:868
+#: src/window.c:824 src/window.c:867 src/desktop.c:712
 msgid "Select all"
 msgstr "تحديد الكل"
 
-#: src/window.c:827
+#: src/window.c:826
 msgid "Empty trash"
 msgstr "إفراغ السلة"
 
-#: src/window.c:829
+#: src/window.c:828 src/desktop.c:683
 msgid "Open"
 msgstr "فتح"
 
-#: src/window.c:831
+#: src/window.c:830
 msgid "Open in new tab"
 msgstr "فتح في تبويب جديد"
 
-#: src/window.c:832
+#: src/window.c:831
 msgid "Open in new window"
 msgstr "فتح في نافذة جديدة"
 
-#: src/window.c:835 src/window.c:870
+#: src/window.c:834 src/window.c:869 src/desktop.c:685 src/desktop.c:715
 msgid "Open terminal here"
 msgstr "فتح طرفية هنا"
 
-#: src/window.c:837
+#: src/window.c:836 src/desktop.c:687
 msgid "Cut"
 msgstr "قص"
 
-#: src/window.c:838 src/ops.c:829
+#: src/window.c:837 src/ops.c:829 src/desktop.c:688
 msgid "Copy"
 msgstr "نسخ"
 
-#: src/window.c:840
+#: src/window.c:839 src/desktop.c:690
 msgid "Paste into folder"
 msgstr "لصق داخل المجلد"
 
-#: src/window.c:841
+#: src/window.c:840 src/desktop.c:691
 msgid "Rename…"
 msgstr "إعادة تسمية…"
 
-#: src/window.c:842
+#: src/window.c:841
 msgid "Make link"
 msgstr "إنشاء رابط"
 
-#: src/window.c:843
+#: src/window.c:842 src/desktop.c:692
 msgid "Copy path"
 msgstr "نسخ المسار"
 
-#: src/window.c:845
+#: src/window.c:844 src/desktop.c:694
 msgid "Compress…"
 msgstr "ضغط…"
 
-#: src/window.c:849
+#: src/window.c:848 src/desktop.c:696
 msgid "Extract here"
 msgstr "فك الضغط هنا"
 
-#: src/window.c:853 src/window.c:871 src/window.c:1100
+#: src/window.c:852 src/window.c:870 src/window.c:1099
 msgid "Add to bookmarks"
 msgstr "إضافة إلى المفضلة"
 
-#: src/window.c:855 src/ops.c:829
+#: src/window.c:854 src/ops.c:829 src/desktop.c:698
 msgid "Move to trash"
 msgstr "نقل إلى سلة المهملات"
 
-#: src/window.c:858
+#: src/window.c:857 src/desktop.c:701
 msgid "New folder…"
 msgstr "مجلد جديد…"
 
-#: src/window.c:859
+#: src/window.c:858 src/desktop.c:702
 msgid "New file…"
 msgstr "ملف جديد…"
 
-#: src/window.c:861
+#: src/window.c:860 src/desktop.c:704
 msgid "Paste"
 msgstr "لصق"
 
-#: src/window.c:875 src/props.c:244
+#: src/window.c:874 src/props.c:244 src/desktop.c:718
 msgid "Properties"
 msgstr "الخصائص"
 
-#: src/window.c:921
+#: src/window.c:920
 msgid "Folder not found"
 msgstr "المجلد غير موجود"
 
-#: src/window.c:1066
+#: src/window.c:1065
 msgid "(none)"
 msgstr "(لا يوجد)"
 
-#: src/window.c:1089
+#: src/window.c:1088
 msgid "New tab"
 msgstr "تبويب جديد"
 
-#: src/window.c:1090
+#: src/window.c:1089
 msgid "New window"
 msgstr "نافذة جديدة"
 
-#: src/window.c:1092
+#: src/window.c:1091
 msgid "Show hidden files"
 msgstr "إظهار الملفات المخفية"
 
-#: src/window.c:1093 src/window.c:1264
+#: src/window.c:1092 src/window.c:1209
 msgid "Icon view"
 msgstr "عرض الأيقونات"
 
-#: src/window.c:1094
+#: src/window.c:1093
 msgid "Preview pane"
 msgstr "لوحة المعاينة"
 
-#: src/window.c:1096
+#: src/window.c:1095
 msgid "Recent places"
 msgstr "الأماكن الأخيرة"
 
-#: src/window.c:1098
+#: src/window.c:1097
 msgid "Network"
 msgstr "الشبكة"
 
-#: src/window.c:1099
+#: src/window.c:1098
 msgid "Connect to server…"
 msgstr "الاتصال بخادم…"
 
-#: src/window.c:1102
+#: src/window.c:1101
 msgid "Sidebar"
 msgstr "الشريط الجانبي"
 
-#: src/window.c:1105
+#: src/window.c:1104
 msgid "Show Desktop"
 msgstr "إظهار سطح المكتب"
 
-#: src/window.c:1106
+#: src/window.c:1105
 msgid "Show Trash"
 msgstr "إظهار سلة المهملات"
 
-#: src/window.c:1109
+#: src/window.c:1108
 msgid "Keyboard shortcuts…"
 msgstr "اختصارات لوحة المفاتيح…"
 
-#: src/window.c:1111
+#: src/window.c:1110
 msgid "Reload"
 msgstr "إعادة تحميل"
 
-#: src/window.c:1118
+#: src/window.c:1117
 msgid "Menu"
 msgstr "القائمة"
 
-#: src/window.c:1242
+#: src/window.c:1187
 msgid "Back"
 msgstr "رجوع"
 
-#: src/window.c:1243
+#: src/window.c:1188
 msgid "Forward"
 msgstr "تقدّم"
 
-#: src/window.c:1244
+#: src/window.c:1189
 msgid "Parent folder"
 msgstr "المجلد الأعلى"
 
-#: src/window.c:1250
+#: src/window.c:1195
 msgid "Home"
 msgstr "المنزل"
 
-#: src/window.c:1268
+#: src/window.c:1213
 msgid "Filter this folder (Ctrl+F)"
 msgstr "تصفية هذا المجلد (Ctrl+F)"
 
-#: src/window.c:1276
+#: src/window.c:1221
 msgid "Include subfolders"
 msgstr "البحث في المجلدات الفرعية"
 
-#: src/view.c:49
+#: src/view.c:48
 #, c-format
 msgid "%d of %d selected"
 msgstr "تم تحديد %d من %d"
 
-#: src/view.c:51
+#: src/view.c:50
 #, c-format
 msgid "First %d results shown"
 msgstr "أول %d نتيجة معروضة"
 
-#: src/view.c:53
+#: src/view.c:52
 #, c-format
 msgid "%d result"
 msgid_plural "%d results"
@@ -384,7 +384,7 @@ msgstr[3] "%d نتائج"
 msgstr[4] "%d نتيجة"
 msgstr[5] "%d نتيجة"
 
-#: src/view.c:55
+#: src/view.c:54
 #, c-format
 msgid "%d item"
 msgid_plural "%d items"
@@ -395,48 +395,44 @@ msgstr[3] "%d عناصر"
 msgstr[4] "%d عنصرًا"
 msgstr[5] "%d عنصر"
 
-#: src/view.c:57
+#: src/view.c:56
 #, c-format
 msgid "%s · %s free"
 msgstr "%s · %s متاحة"
 
-#: src/view.c:299
+#: src/view.c:282
 msgid "Connecting…"
 msgstr "جارٍ الاتصال…"
 
-#: src/view.c:468
+#: src/view.c:451
 msgid "Searching…"
 msgstr "جارٍ البحث…"
 
-#: src/view.c:528
+#: src/view.c:511
 msgid "Loading…"
 msgstr "جارٍ التحميل…"
 
-#: src/view.c:659
-msgid "Cannot start the program"
-msgstr "تعذّر تشغيل البرنامج"
-
-#: src/view.c:684
+#: src/view.c:642
 msgid "This file is in the trash"
 msgstr "هذا الملف في سلة المهملات"
 
-#: src/view.c:684
+#: src/view.c:642
 msgid "Restore it first, then open it."
 msgstr "استعده أولًا ثم افتحه."
 
-#: src/view.c:1240 src/props.c:274
+#: src/view.c:1198 src/props.c:274
 msgid "Name"
 msgstr "الاسم"
 
-#: src/view.c:1241 src/props.c:277
+#: src/view.c:1199 src/props.c:277
 msgid "Size"
 msgstr "الحجم"
 
-#: src/view.c:1242 src/props.c:275
+#: src/view.c:1200 src/props.c:275
 msgid "Type"
 msgstr "النوع"
 
-#: src/view.c:1243 src/props.c:279
+#: src/view.c:1201 src/props.c:279
 msgid "Modified"
 msgstr "آخر تعديل"
 
@@ -834,3 +830,27 @@ msgstr "الاسم الحالي"
 #: src/rename.c:235
 msgid "New name"
 msgstr "الاسم الجديد"
+
+#: src/desktop.c:435
+msgid "Cannot start the program"
+msgstr "تعذّر تشغيل البرنامج"
+
+#: src/desktop.c:488
+msgid "Cannot create the folder"
+msgstr "تعذّر إنشاء المجلد"
+
+#: src/desktop.c:488
+msgid "Cannot create the file"
+msgstr "تعذّر إنشاء الملف"
+
+#: src/desktop.c:571
+msgid "Delete the selected items permanently?"
+msgstr "حذف العناصر المحددة نهائيًا؟"
+
+#: src/desktop.c:684
+msgid "Open with…"
+msgstr "فتح بواسطة…"
+
+#: src/desktop.c:714
+msgid "Arrange icons by name"
+msgstr "ترتيب الأيقونات حسب الاسم"

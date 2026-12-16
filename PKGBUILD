@@ -1,10 +1,10 @@
 # Maintainer: Helwan Linux
 pkgname=nema-files
-pkgver=0.4.0
+pkgver=0.5.0
 pkgrel=1
 pkgdesc="Nema Files: the file manager of Nema Desktop"
 arch=('x86_64')
-url="https://github.com/helwan-linux"
+url="https://github.com/nema-desktop/nema-files"
 license=('GPL3')
 depends=('gtk3' 'gvfs' 'shared-mime-info' 'libarchive')
 makedepends=('gcc' 'make' 'pkgconf' 'gettext')

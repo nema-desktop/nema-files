@@ -1,3 +1,5 @@
+0.5.0: desktop icons can be placed freely with the mouse and keep their place after a restart; rubber-band
+       selection; drop on a folder icon; Arrange icons by name.
 0.4.0: desktop icons (nema-files --desktop); undo of a folder moved across disks restores empty folders and permissions.
 0.3.1: dragging a multi-selection (list and icon view) keeps all selected items; a plain click on one of them still selects only it.
 0.3.0: redo; undo of replaced files; failed undo steps stay in the list; trash restore picks the newest

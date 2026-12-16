@@ -55,7 +55,9 @@ Change them in ~/.config/nema-files/shortcuts.ini (menu: Keyboard shortcuts…).
 
     nema-files --desktop
 
-Shows the files of ~/Desktop (made if missing) as icons on a frameless desktop window: open, drag and drop,
+Shows the files of ~/Desktop (made if missing) as icons on a frameless desktop window. Drag an icon anywhere
+and drop it: it stays there, also after a restart (positions are in ~/.config/nema-files/desktop-icons.ini;
+right-click the empty desktop > "Arrange icons by name" to start over). Open, drag and drop onto folders,
 rename, trash, context menu and Ctrl+Z all work as in the file manager. Folders open in a normal window;
 `.desktop` launchers show the program's icon and name and start the program. Starts automatically in
 sessions named ICEWM or X-Nema through /etc/xdg/autostart/nema-files-desktop.desktop; otherwise add
@@ -80,4 +82,4 @@ udisks, which could not run in the development sandbox. Please try them and repo
 
 - other languages (add po/<lang>.po and the name to LANGS in the Makefile)
 
-- desktop: free icon placement, one desktop per monitor
+- desktop: one desktop per monitor
