@@ -7,6 +7,9 @@ typedef struct {
     guint      preview_timer;
     GtkWidget *recent_item, *sbdesktop_item, *sbtrash_item;
     char      *last_uri;
+    GtkWidget *menubar, *toolbar, *bm_menu, *go_recent;
+    GPtrArray *sync;            /* menu items whose state follows the window (see sync_menus) */
+    gboolean   updating;
     gboolean   hidden, icons, maximized, show_preview;
     int        width, height, sidebar;
 } Win;
@@ -498,7 +501,7 @@ static char *shortcuts_path(void)
 static const struct { const char *cmd, *accel; gboolean files_only; } default_keys[] = {
     { "back", "<Alt>Left", FALSE }, { "forward", "<Alt>Right", FALSE }, { "up", "<Alt>Up", FALSE },
     { "home", "<Alt>Home", FALSE }, { "properties", "<Alt>Return", TRUE }, { "tab", "<Control>t", FALSE },
-    { "window", "<Control>n", FALSE }, { "close", "<Control>w", FALSE }, { "hidden", "<Control>h", FALSE },
+    { "window", "<Control>n", FALSE }, { "menubar", "<Control>m", FALSE }, { "close", "<Control>w", FALSE }, { "hidden", "<Control>h", FALSE },
     { "location", "<Control>l", FALSE }, { "search", "<Control>f", FALSE }, { "copy", "<Control>c", TRUE },
     { "cut", "<Control>x", TRUE }, { "paste", "<Control>v", TRUE }, { "selectall", "<Control>a", TRUE },
     { "undo", "<Control>z", TRUE }, { "redo", "<Control>y", TRUE }, { "redo", "<Control><Shift>z", TRUE }, { "newfolder", "<Control><Shift>n", FALSE },
@@ -717,8 +720,70 @@ static void run(Win *w, const char *cmd)
         nf_settings_save();
         apply_sidebar(w);
     }
+    else if (!strcmp(cmd, "viewicons")) { if (!w->icons) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), TRUE); }
+    else if (!strcmp(cmd, "viewlist"))  { if (w->icons) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), FALSE); }
     else if (!strcmp(cmd, "iconview"))  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), !w->icons);
-    else if (!strcmp(cmd, "location"))  gtk_widget_grab_focus(w->path);
+    else if (!strcmp(cmd, "location"))  { gtk_widget_show(w->toolbar); gtk_widget_grab_focus(w->path); }
+    else if (!strcmp(cmd, "closewindow")) gtk_window_close(GTK_WINDOW(w->window));
+    else if (!strcmp(cmd, "closeall"))  g_application_quit(G_APPLICATION(gtk_window_get_application(GTK_WINDOW(w->window))));
+    else if (!strcmp(cmd, "invert"))    nf_view_invert_selection(v);
+    else if (!strcmp(cmd, "selectpattern") || !strcmp(cmd, "unselectpattern")) {
+        gboolean on = cmd[0] == 's';
+        char *pat = ask_name(w, on ? _("Select items matching") : _("Deselect items matching"), "*.txt");
+        if (pat && *pat) {
+            int n = nf_view_select_pattern(v, pat, on);
+            if (!n) nf_error(GTK_WINDOW(w->window), _("No match"), _("No item in this folder matches the pattern."));
+        }
+        g_free(pat);
+    }
+    else if (!strcmp(cmd, "duplicate")) {
+        GList *sel = nf_view_selected(v);
+        if (sel && !in_trash)
+            nf_ops_start(GTK_WINDOW(w->window), NF_COPY, sel, dir);     /* same folder: "Keep both" makes "name (copy)" */
+        g_list_free_full(sel, g_object_unref);
+    }
+    else if (!strcmp(cmd, "zoomin"))    nf_view_zoom(v, 1);
+    else if (!strcmp(cmd, "zoomout"))   nf_view_zoom(v, -1);
+    else if (!strcmp(cmd, "zoomnormal")) nf_view_zoom(v, 0);
+    else if (!strncmp(cmd, "sort:", 5) || !strcmp(cmd, "sortrev")) {
+        NfSettings *cfg = nf_settings();
+        if (cmd[4] == ':') { g_free(cfg->sort); cfg->sort = g_strdup(cmd + 5); }
+        else cfg->sort_desc = !cfg->sort_desc;
+        for (int i = 0; view_at(w, i); i++)
+            nf_view_set_sort(view_at(w, i), cfg->sort, cfg->sort_desc);
+        nf_settings_save();
+    }
+    else if (!strcmp(cmd, "sidebar") || !strcmp(cmd, "statusbar") || !strcmp(cmd, "toolbar") || !strcmp(cmd, "menubar")) {
+        NfSettings *cfg = nf_settings();
+        gboolean *flag = cmd[0] == 'm' ? &cfg->hide_menubar : cmd[0] == 't' ? &cfg->hide_toolbar
+                       : cmd[2] == 'd' ? &cfg->hide_sidebar : &cfg->hide_statusbar;
+        *flag = !*flag;
+        nf_settings_save();
+        gtk_widget_set_visible(w->menubar, !cfg->hide_menubar);
+        gtk_widget_set_visible(w->toolbar, !cfg->hide_toolbar);
+        gtk_widget_set_visible(w->places, !cfg->hide_sidebar);
+        gtk_widget_set_visible(w->status, !cfg->hide_statusbar);
+    }
+    else if (!strncmp(cmd, "goto:", 5)) {
+        GFile *f = g_file_new_for_uri(cmd + 5);
+        nf_view_go(v, f);
+        g_object_unref(f);
+    }
+    else if (!strcmp(cmd, "about")) {
+        const char *authors[] = { "Saeed Badreldin (Helwan Linux)", NULL };
+        gtk_show_about_dialog(GTK_WINDOW(w->window), "program-name", "Nema Files", "version", NF_VERSION,
+                              "comments", _("The file manager of Nema Desktop."), "logo-icon-name", "system-file-manager",
+                              "authors", authors, NULL);
+    }
+    else if (!strcmp(cmd, "editbookmarks")) {
+        char *p = g_build_filename(g_get_user_config_dir(), "gtk-3.0", "bookmarks", NULL);
+        GFile *f = g_file_new_for_path(p);
+        GList *one = g_list_prepend(NULL, f);
+        GAppInfo *app = g_app_info_get_default_for_type("text/plain", FALSE);
+        if (app) { launch_with(w, app, one); g_object_unref(app); }
+        g_list_free_full(one, g_object_unref);
+        g_free(p);
+    }
     else if (!strcmp(cmd, "search")) {
         gtk_search_bar_set_search_mode(GTK_SEARCH_BAR(w->search_bar), TRUE);
         gtk_widget_grab_focus(w->search);
@@ -729,7 +794,10 @@ static void on_command(GtkWidget *source, gpointer cmd)
 {
     GtkWidget *origin = GTK_IS_MENU_ITEM(source)
         ? g_object_get_data(G_OBJECT(gtk_widget_get_parent(source)), "nf-window") : source;
-    run(win_of(origin), cmd);
+    Win *win = win_of(origin);
+    if (win && win->updating)      /* a check item set by the program, not clicked */
+        return;
+    run(win, cmd);
 }
 
 static GtkWidget *menu_item(GtkWidget *menu, const char *label, const char *cmd, gboolean sensitive)
@@ -1088,6 +1156,7 @@ static GtkWidget *gear_button(Win *w)
     menu_item(menu, _("New tab"), "tab", TRUE);
     menu_item(menu, _("New window"), "window", TRUE);
     menu_item(menu, NULL, NULL, FALSE);
+    menu_item(menu, _("Show / hide menu bar"), "menubar", TRUE);
     w->hidden_item = check_item(menu, _("Show hidden files"), "hidden");
     w->icons_item = check_item(menu, _("Icon view"), "iconview");
     w->preview_item = check_item(menu, _("Preview pane"), "preview");
@@ -1116,6 +1185,337 @@ static GtkWidget *gear_button(Win *w)
     gtk_menu_button_set_popup(GTK_MENU_BUTTON(b), menu);
     gtk_widget_set_tooltip_text(b, _("Menu"));
     return b;
+}
+
+/* ======================================================================
+ *  Menu bar: File, Edit, View, Go, Bookmarks, Help (the same layout as Nemo)
+ *  Every entry runs one of the commands of run(), so the menu, the keys, the
+ *  toolbar and the context menu always do the same thing.
+ * ====================================================================== */
+enum { NEED_SEL = 1, NEED_WRITE = 2, NEED_TRASH = 4 };
+enum { ST_NONE, ST_UNDO, ST_REDO, ST_HIDDEN, ST_ICONS, ST_LIST, ST_PREVIEW, ST_SIDEBAR, ST_STATUS, ST_TOOLBAR,
+       ST_MENUBAR, ST_SORT, ST_SORTREV, ST_BACK, ST_FORWARD };
+
+typedef struct { GtkWidget *item, *label; int need, state; const char *arg; } SyncItem;
+
+static void on_menu_cmd(GtkWidget *item, gpointer data)
+{
+    Win *w = data;
+    if (w->updating)
+        return;
+    run(w, g_object_get_data(G_OBJECT(item), "cmd"));
+}
+
+static GtkWidget *mb_item(Win *w, GtkWidget *menu, const char *label, const char *hint, const char *cmd,
+                          int need, int state, const char *arg, gboolean check)
+{
+    GtkWidget *item = check ? gtk_check_menu_item_new() : gtk_menu_item_new();
+    if (check && (state == ST_SORT || state == ST_ICONS || state == ST_LIST))
+        gtk_check_menu_item_set_draw_as_radio(GTK_CHECK_MENU_ITEM(item), TRUE);
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 24);
+    GtkWidget *l = gtk_label_new(label);
+    gtk_label_set_xalign(GTK_LABEL(l), 0);
+    gtk_box_pack_start(GTK_BOX(box), l, TRUE, TRUE, 0);
+    if (hint && *hint) {
+        GtkWidget *h = gtk_label_new(hint);
+        gtk_style_context_add_class(gtk_widget_get_style_context(h), "dim-label");
+        gtk_label_set_xalign(GTK_LABEL(h), 1);
+        gtk_box_pack_end(GTK_BOX(box), h, FALSE, FALSE, 0);
+    }
+    gtk_container_add(GTK_CONTAINER(item), box);
+    g_object_set_data(G_OBJECT(item), "cmd", (gpointer)cmd);
+    g_signal_connect(item, "activate", G_CALLBACK(on_menu_cmd), w);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), item);
+    SyncItem *s = g_new0(SyncItem, 1);
+    s->item = item; s->label = l; s->need = need; s->state = state; s->arg = arg;
+    g_ptr_array_add(w->sync, s);
+    return item;
+}
+
+static void mb_sep(GtkWidget *menu) { gtk_menu_shell_append(GTK_MENU_SHELL(menu), gtk_separator_menu_item_new()); }
+
+static GtkWidget *mb_top(GtkWidget *bar, const char *title, GtkWidget **menu_out)
+{
+    GtkWidget *top = gtk_menu_item_new_with_mnemonic(title);
+    GtkWidget *menu = gtk_menu_new();
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(top), menu);
+    gtk_menu_shell_append(GTK_MENU_SHELL(bar), top);
+    *menu_out = menu;
+    return top;
+}
+
+static void sync_menus(Win *w)
+{
+    NfView *v = current(w);
+    GFile *dir = v ? nf_view_dir(v) : NULL;
+    gboolean in_trash = dir && g_file_has_uri_scheme(dir, "trash");
+    GList *sel = v ? nf_view_selected(v) : NULL;
+    gboolean has = sel != NULL;
+    g_list_free_full(sel, g_object_unref);
+    NfSettings *cfg = nf_settings();
+    w->updating = TRUE;
+    for (guint i = 0; i < w->sync->len; i++) {
+        SyncItem *s = g_ptr_array_index(w->sync, i);
+        gboolean ok = TRUE;
+        if ((s->need & NEED_SEL) && !has) ok = FALSE;
+        if ((s->need & NEED_WRITE) && in_trash) ok = FALSE;
+        if ((s->need & NEED_TRASH) && !in_trash) ok = FALSE;
+        gboolean on = FALSE;
+        switch (s->state) {
+        case ST_UNDO: { char *t = undo_text(); gtk_label_set_text(GTK_LABEL(s->label), t); g_free(t); ok = nf_undo_label() != NULL; break; }
+        case ST_REDO: { char *t = redo_text(); gtk_label_set_text(GTK_LABEL(s->label), t); g_free(t); ok = nf_redo_label() != NULL; break; }
+        case ST_BACK:    ok = v && nf_view_can_back(v); break;
+        case ST_FORWARD: ok = v && nf_view_can_forward(v); break;
+        case ST_HIDDEN:  on = w->hidden; break;
+        case ST_ICONS:   on = w->icons; break;
+        case ST_LIST:    on = !w->icons; break;
+        case ST_PREVIEW: on = w->show_preview; break;
+        case ST_SIDEBAR: on = !cfg->hide_sidebar; break;
+        case ST_STATUS:  on = !cfg->hide_statusbar; break;
+        case ST_TOOLBAR: on = !cfg->hide_toolbar; break;
+        case ST_MENUBAR: on = !cfg->hide_menubar; break;
+        case ST_SORT:    on = s->arg && !strcmp(cfg->sort, s->arg); break;
+        case ST_SORTREV: on = cfg->sort_desc; break;
+        default: break;
+        }
+        gtk_widget_set_sensitive(s->item, ok);
+        if (GTK_IS_CHECK_MENU_ITEM(s->item))
+            gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(s->item), on);
+    }
+    w->updating = FALSE;
+}
+
+static void on_top_show(GtkWidget *menu, Win *w) { (void)menu; sync_menus(w); }
+
+static void on_goto_item(GtkMenuItem *item, Win *w)
+{
+    GFile *f = g_file_new_for_uri(g_object_get_data(G_OBJECT(item), "uri"));
+    if (current(w))
+        nf_view_go(current(w), f);
+    g_object_unref(f);
+}
+
+static void go_place(Win *w, GtkWidget *menu, const char *label, const char *uri)
+{
+    GtkWidget *it = gtk_menu_item_new_with_label(label);
+    g_object_set_data_full(G_OBJECT(it), "uri", g_strdup(uri), g_free);
+    g_signal_connect(it, "activate", G_CALLBACK(on_goto_item), w);
+    gtk_menu_shell_append(GTK_MENU_SHELL(menu), it);
+}
+
+static void go_user_dir(Win *w, GtkWidget *menu, GUserDirectory which, const char *label)
+{
+    const char *p = g_get_user_special_dir(which);
+    if (!p || !g_file_test(p, G_FILE_TEST_IS_DIR))
+        return;
+    GFile *f = g_file_new_for_path(p);
+    char *uri = g_file_get_uri(f);
+    go_place(w, menu, label, uri);
+    g_free(uri);
+    g_object_unref(f);
+}
+
+static void fill_recent_menu(Win *w, GtkWidget *item)
+{
+    GtkWidget *sub = gtk_menu_new();
+    char **recent = nf_settings()->recent;
+    for (int i = 0; recent && recent[i]; i++) {
+        GFile *f = g_file_new_for_uri(recent[i]);
+        char *name = g_file_get_parse_name(f);
+        go_place(w, sub, name, recent[i]);
+        g_free(name);
+        g_object_unref(f);
+    }
+    if (!recent || !recent[0]) {
+        GtkWidget *it = gtk_menu_item_new_with_label(_("(none)"));
+        gtk_widget_set_sensitive(it, FALSE);
+        gtk_menu_shell_append(GTK_MENU_SHELL(sub), it);
+    }
+    gtk_widget_show_all(sub);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(item), sub);
+}
+
+static void on_go_show(GtkWidget *menu, Win *w) { on_top_show(menu, w); fill_recent_menu(w, w->go_recent); }
+
+/* Bookmarks menu: fixed entries, then the ones saved in ~/.config/gtk-3.0/bookmarks (the sidebar's list) */
+static void on_bm_show(GtkWidget *menu, Win *w)
+{
+    on_top_show(menu, w);
+    GList *kids = gtk_container_get_children(GTK_CONTAINER(menu));
+    for (GList *l = kids; l; l = l->next)
+        if (g_object_get_data(G_OBJECT(l->data), "bm-dynamic"))
+            gtk_widget_destroy(l->data);
+    g_list_free(kids);
+    char *path = g_build_filename(g_get_user_config_dir(), "gtk-3.0", "bookmarks", NULL);
+    char *text = NULL;
+    gboolean any = FALSE;
+    if (g_file_get_contents(path, &text, NULL, NULL)) {
+        char **lines = g_strsplit(text, "\n", -1);
+        for (int i = 0; lines[i]; i++) {
+            if (!*lines[i])
+                continue;
+            char *sp = strchr(lines[i], ' ');
+            if (sp)
+                *sp = 0;
+            GFile *f = g_file_new_for_uri(lines[i]);
+            char *label = sp && sp[1] ? g_strdup(sp + 1) : g_file_get_basename(f);
+            GtkWidget *it = gtk_menu_item_new_with_label(label);
+            g_object_set_data(G_OBJECT(it), "bm-dynamic", GINT_TO_POINTER(1));
+            g_object_set_data_full(G_OBJECT(it), "uri", g_strdup(lines[i]), g_free);
+            g_signal_connect(it, "activate", G_CALLBACK(on_goto_item), w);
+            gtk_menu_shell_append(GTK_MENU_SHELL(menu), it);
+            any = TRUE;
+            g_free(label);
+            g_object_unref(f);
+        }
+        g_strfreev(lines);
+        g_free(text);
+    }
+    g_free(path);
+    if (!any) {
+        GtkWidget *it = gtk_menu_item_new_with_label(_("(no bookmarks)"));
+        gtk_widget_set_sensitive(it, FALSE);
+        g_object_set_data(G_OBJECT(it), "bm-dynamic", GINT_TO_POINTER(1));
+        gtk_menu_shell_append(GTK_MENU_SHELL(menu), it);
+    }
+    gtk_widget_show_all(menu);
+}
+
+static GtkWidget *build_menubar(Win *w)
+{
+    w->sync = g_ptr_array_new_with_free_func(g_free);
+    GtkWidget *bar = gtk_menu_bar_new(), *m;
+    const int SEL = NEED_SEL, WR = NEED_WRITE;
+
+    /* ---- File ---- */
+    mb_top(bar, _("_File"), &m);
+    g_signal_connect(m, "show", G_CALLBACK(on_top_show), w);
+    mb_item(w, m, _("New Window"), "Ctrl+N", "window", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("New Tab"), "Ctrl+T", "tab", 0, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("New Folder"), "Ctrl+Shift+N", "newfolder", WR, 0, NULL, FALSE);
+    mb_item(w, m, _("New Empty File"), "", "newfile", WR, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Open"), "", "open", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Open in New Tab"), "", "opentab", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Open in New Window"), "", "openwindow", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Open With Other Application…"), "", "openwithother", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Open in Terminal"), "F4", "terminal", 0, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Compress…"), "", "compress", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Extract Here"), "", "extract", SEL | WR, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Properties"), "Alt+Enter", "properties", 0, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Close Tab"), "Ctrl+W", "close", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Close Window"), "", "closewindow", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Close All Windows"), "", "closeall", 0, 0, NULL, FALSE);
+
+    /* ---- Edit ---- */
+    mb_top(bar, _("_Edit"), &m);
+    g_signal_connect(m, "show", G_CALLBACK(on_top_show), w);
+    mb_item(w, m, _("Undo"), "Ctrl+Z", "undo", 0, ST_UNDO, NULL, FALSE);
+    mb_item(w, m, _("Redo"), "Ctrl+Y", "redo", 0, ST_REDO, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Cut"), "Ctrl+X", "cut", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Copy"), "Ctrl+C", "copy", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Paste"), "Ctrl+V", "paste", WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Paste Into Folder"), "", "pasteinto", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Duplicate"), "", "duplicate", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Make Link"), "", "link", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Copy Location"), "Ctrl+Shift+C", "copypath", SEL, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Rename…"), "F2", "rename", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Move to Trash"), "Delete", "trash", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Delete Permanently"), "Shift+Delete", "delete", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Restore from Trash"), "", "restore", SEL | NEED_TRASH, 0, NULL, FALSE);
+    mb_item(w, m, _("Empty Trash"), "", "emptytrash", NEED_TRASH, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Select All"), "Ctrl+A", "selectall", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Invert Selection"), "", "invert", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Select Items Matching…"), "", "selectpattern", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Deselect Items Matching…"), "", "unselectpattern", 0, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Search…"), "Ctrl+F", "search", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Keyboard Shortcuts…"), "", "editshortcuts", 0, 0, NULL, FALSE);
+
+    /* ---- View ---- */
+    mb_top(bar, _("_View"), &m);
+    g_signal_connect(m, "show", G_CALLBACK(on_top_show), w);
+    mb_item(w, m, _("Show Hidden Files"), "Ctrl+H", "hidden", 0, ST_HIDDEN, NULL, TRUE);
+    mb_sep(m);
+    mb_item(w, m, _("Icons"), "", "viewicons", 0, ST_ICONS, NULL, TRUE);
+    mb_item(w, m, _("List"), "", "viewlist", 0, ST_LIST, NULL, TRUE);
+    mb_sep(m);
+    mb_item(w, m, _("Menu Bar"), "Ctrl+M", "menubar", 0, ST_MENUBAR, NULL, TRUE);
+    mb_item(w, m, _("Toolbar"), "", "toolbar", 0, ST_TOOLBAR, NULL, TRUE);
+    mb_item(w, m, _("Sidebar"), "", "sidebar", 0, ST_SIDEBAR, NULL, TRUE);
+    mb_item(w, m, _("Status Bar"), "", "statusbar", 0, ST_STATUS, NULL, TRUE);
+    mb_item(w, m, _("Preview Pane"), "F3", "preview", 0, ST_PREVIEW, NULL, TRUE);
+    GtkWidget *sbsub = gtk_menu_new();
+    GtkWidget *sbit = gtk_menu_item_new_with_label(_("Sidebar Places"));
+    g_object_set_data(G_OBJECT(sbsub), "nf-window", w->window);
+    check_item(sbsub, _("Show Desktop"), "sbdesktop");
+    check_item(sbsub, _("Show Trash"), "sbtrash");
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(sbit), sbsub);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), sbit);
+    mb_sep(m);
+    mb_item(w, m, _("Zoom In"), "", "zoomin", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Zoom Out"), "", "zoomout", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Normal Size"), "", "zoomnormal", 0, 0, NULL, FALSE);
+    mb_sep(m);
+    GtkWidget *sortit = gtk_menu_item_new_with_label(_("Sort By"));
+    GtkWidget *sort = gtk_menu_new();
+    mb_item(w, sort, _("Name"), "", "sort:name", 0, ST_SORT, "name", TRUE);
+    mb_item(w, sort, _("Size"), "", "sort:size", 0, ST_SORT, "size", TRUE);
+    mb_item(w, sort, _("Type"), "", "sort:type", 0, ST_SORT, "type", TRUE);
+    mb_item(w, sort, _("Modification Date"), "", "sort:modified", 0, ST_SORT, "modified", TRUE);
+    mb_sep(sort);
+    mb_item(w, sort, _("Reverse Order"), "", "sortrev", 0, ST_SORTREV, NULL, TRUE);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(sortit), sort);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), sortit);
+    mb_sep(m);
+    mb_item(w, m, _("Reload"), "F5", "reload", 0, 0, NULL, FALSE);
+
+    /* ---- Go ---- */
+    mb_top(bar, _("_Go"), &m);
+    g_signal_connect(m, "show", G_CALLBACK(on_go_show), w);
+    mb_item(w, m, _("Back"), "Alt+←", "back", 0, ST_BACK, NULL, FALSE);
+    mb_item(w, m, _("Forward"), "Alt+→", "forward", 0, ST_FORWARD, NULL, FALSE);
+    mb_item(w, m, _("Up"), "Alt+↑", "up", 0, 0, NULL, FALSE);
+    mb_sep(m);
+    mb_item(w, m, _("Home"), "Alt+Home", "home", 0, 0, NULL, FALSE);
+    go_user_dir(w, m, G_USER_DIRECTORY_DESKTOP, _("Desktop"));
+    go_user_dir(w, m, G_USER_DIRECTORY_DOCUMENTS, _("Documents"));
+    go_user_dir(w, m, G_USER_DIRECTORY_DOWNLOAD, _("Downloads"));
+    go_user_dir(w, m, G_USER_DIRECTORY_MUSIC, _("Music"));
+    go_user_dir(w, m, G_USER_DIRECTORY_PICTURES, _("Pictures"));
+    go_user_dir(w, m, G_USER_DIRECTORY_VIDEOS, _("Videos"));
+    mb_sep(m);
+    go_place(w, m, _("Computer"), "file:///");
+    go_place(w, m, _("Trash"), "trash:///");
+    mb_item(w, m, _("Network"), "", "network", 0, 0, NULL, FALSE);
+    w->go_recent = gtk_menu_item_new_with_label(_("Recent Places"));
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), w->go_recent);
+    mb_sep(m);
+    mb_item(w, m, _("Enter Location…"), "Ctrl+L", "location", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Connect to Server…"), "Ctrl+K", "connect", 0, 0, NULL, FALSE);
+
+    /* ---- Bookmarks ---- */
+    mb_top(bar, _("_Bookmarks"), &m);
+    w->bm_menu = m;
+    g_signal_connect(m, "show", G_CALLBACK(on_bm_show), w);
+    mb_item(w, m, _("Add Bookmark"), "Ctrl+D", "bookmark", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Edit Bookmarks…"), "", "editbookmarks", 0, 0, NULL, FALSE);
+    mb_sep(m);
+
+    /* ---- Help ---- */
+    mb_top(bar, _("_Help"), &m);
+    mb_item(w, m, _("Keyboard Shortcuts…"), "", "editshortcuts", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("About Nema Files"), "", "about", 0, 0, NULL, FALSE);
+
+    gtk_widget_show_all(bar);
+    return bar;
 }
 
 /* ---- remembering the window ---- */
@@ -1188,6 +1588,9 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     char *fwd_tip = g_strdup_printf("%s (Alt+%s)", _("Forward"), rtl ? "←" : "→");
     char *up_tip = g_strdup_printf("%s (Alt+↑)", _("Parent folder"));
     GtkWidget *bar = gtk_header_bar_new();
+    w->toolbar = bar;
+    w->menubar = build_menubar(w);
+    gtk_box_pack_start(GTK_BOX(vbox), w->menubar, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(vbox), bar, FALSE, FALSE, 0);
     w->back = tool_button(bar, "go-previous-symbolic", back_tip, "back");
     w->forward = tool_button(bar, "go-next-symbolic", fwd_tip, "forward");
@@ -1271,6 +1674,10 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     w->show_preview = cfg->preview;
     gtk_widget_show_all(w->window);
     gtk_widget_set_visible(w->preview, w->show_preview);
+    gtk_widget_set_visible(w->menubar, !cfg->hide_menubar);
+    gtk_widget_set_visible(w->toolbar, !cfg->hide_toolbar);
+    gtk_widget_set_visible(w->places, !cfg->hide_sidebar);
+    gtk_widget_set_visible(w->status, !cfg->hide_statusbar);
     if (cfg->icons)
         gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), TRUE);
     add_tab(w, dir);

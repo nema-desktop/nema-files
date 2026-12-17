@@ -22,6 +22,8 @@ struct _NfView {
     guint         thumbs;         /* thumbnails requested for this folder */
     GHashTable   *reselect;
     gboolean      searching, search_limited;
+    GtkCellRenderer *pix_list, *pix_icons;
+
     GList        *saved;               /* icon view: the selection before a press, put back afterwards */
     gboolean      keep_sel, dragged;   /* a press on a selected row must not drop the other selected rows */
     char         *free_text;      /* free space of the disk this folder is on */
@@ -909,6 +911,7 @@ static void add_column(NfView *v, const char *title, int text_col, int sort_col,
         GtkCellRenderer *icon = gtk_cell_renderer_pixbuf_new();
         gtk_tree_view_column_pack_start(c, icon, FALSE);
         gtk_tree_view_column_add_attribute(c, icon, "gicon", C_ICON);
+        v->pix_list = icon;
     }
     GtkCellRenderer *text = gtk_cell_renderer_text_new();
     if (expand)
@@ -1210,6 +1213,8 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
     GtkCellLayout *layout = GTK_CELL_LAYOUT(v->icons);
     GtkCellRenderer *pix = gtk_cell_renderer_pixbuf_new();
     g_object_set(pix, "stock-size", GTK_ICON_SIZE_DIALOG, NULL);
+    v->pix_icons = pix;
+
     gtk_cell_layout_pack_start(layout, pix, FALSE);
     gtk_cell_layout_set_cell_data_func(layout, pix, icon_data, NULL, NULL);
     GtkCellRenderer *label = gtk_cell_renderer_text_new();
@@ -1286,4 +1291,84 @@ void nf_view_set_filter(NfView *v, const char *text, gboolean recursive)
     gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(v->filter));
     attach(v);
     update_status(v);
+}
+
+/* ---- menu bar helpers: sort, selection, zoom ---- */
+void nf_view_set_sort(NfView *v, const char *key, gboolean descending)
+{
+    int col = !strcmp(key, "size") ? C_SIZE : !strcmp(key, "type") ? C_TYPE : !strcmp(key, "modified") ? C_TIME : C_NAME;
+    gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(v->sort), col,
+                                         descending ? GTK_SORT_DESCENDING : GTK_SORT_ASCENDING);
+}
+
+static void select_row(NfView *v, GtkTreeIter *it, gboolean on)
+{
+    if (v->use_icons) {
+        GtkTreePath *p = gtk_tree_model_get_path(v->sort, it);
+        if (on) gtk_icon_view_select_path(GTK_ICON_VIEW(v->icons), p);
+        else gtk_icon_view_unselect_path(GTK_ICON_VIEW(v->icons), p);
+        gtk_tree_path_free(p);
+    } else {
+        GtkTreeSelection *s = gtk_tree_view_get_selection(GTK_TREE_VIEW(v->tree));
+        if (on) gtk_tree_selection_select_iter(s, it);
+        else gtk_tree_selection_unselect_iter(s, it);
+    }
+}
+
+static gboolean nf_row_is_selected(NfView *v, GtkTreeIter *it)
+{
+    if (v->use_icons) {
+        GtkTreePath *p = gtk_tree_model_get_path(v->sort, it);
+        gboolean r = gtk_icon_view_path_is_selected(GTK_ICON_VIEW(v->icons), p);
+        gtk_tree_path_free(p);
+        return r;
+    }
+    return gtk_tree_selection_iter_is_selected(gtk_tree_view_get_selection(GTK_TREE_VIEW(v->tree)), it);
+}
+
+void nf_view_invert_selection(NfView *v)
+{
+    GtkTreeIter it;
+    for (gboolean ok = gtk_tree_model_get_iter_first(v->sort, &it); ok; ok = gtk_tree_model_iter_next(v->sort, &it))
+        select_row(v, &it, !nf_row_is_selected(v, &it));
+}
+
+/* select (or deselect) the items whose name matches a pattern such as *.txt; returns how many matched */
+int nf_view_select_pattern(NfView *v, const char *pattern, gboolean select)
+{
+    char *pat = g_utf8_casefold(pattern, -1);
+    int n = 0;
+    GtkTreeIter it;
+    if (!select) gtk_tree_selection_unselect_all(gtk_tree_view_get_selection(GTK_TREE_VIEW(v->tree)));
+    for (gboolean ok = gtk_tree_model_get_iter_first(v->sort, &it); ok; ok = gtk_tree_model_iter_next(v->sort, &it)) {
+        char *name = NULL;
+        gtk_tree_model_get(v->sort, &it, C_NAME, &name, -1);
+        char *fold = name ? g_utf8_casefold(name, -1) : NULL;
+        if (fold && g_pattern_match_simple(pat, fold)) { select_row(v, &it, select); n++; }
+        g_free(fold);
+        g_free(name);
+    }
+    g_free(pat);
+    return n;
+}
+
+/* Icon sizes are GTK's stock steps: the list goes 16/18/24/32 px, the icon view 24/32/48 px.
+ * delta: +1 bigger, -1 smaller, 0 back to normal (applies to the view that is showing) */
+void nf_view_zoom(NfView *v, int delta)
+{
+    static const GtkIconSize list_sizes[] = { GTK_ICON_SIZE_MENU, GTK_ICON_SIZE_SMALL_TOOLBAR,
+                                              GTK_ICON_SIZE_LARGE_TOOLBAR, GTK_ICON_SIZE_DND };
+    static const GtkIconSize icon_sizes[] = { GTK_ICON_SIZE_LARGE_TOOLBAR, GTK_ICON_SIZE_DND, GTK_ICON_SIZE_DIALOG };
+    static int zoom_list, zoom_icons = 2;
+    (void)v;
+    if (v->use_icons) {
+        zoom_icons = delta == 0 ? 2 : CLAMP(zoom_icons + delta, 0, 2);
+        g_object_set(v->pix_icons, "stock-size", icon_sizes[zoom_icons], NULL);
+        gtk_icon_view_set_item_width(GTK_ICON_VIEW(v->icons), 70 + zoom_icons * 20);
+        gtk_widget_queue_resize(v->icons);
+    } else {
+        zoom_list = delta == 0 ? 0 : CLAMP(zoom_list + delta, 0, 3);
+        g_object_set(v->pix_list, "stock-size", list_sizes[zoom_list], NULL);
+        gtk_widget_queue_resize(v->tree);
+    }
 }

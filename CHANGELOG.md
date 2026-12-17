@@ -1,3 +1,7 @@
+0.6.0: Nemo-style menu bar (File, Edit, View, Go, Bookmarks, Help) with all the Nemo functions: new window/tab/folder/file, open in tab/window/terminal,
+       close tab/window/all, duplicate, make link, paste into folder, select all/invert/by pattern, show hidden files, icon/list view,
+       show/hide menu bar (Ctrl+M), toolbar, sidebar, status bar, zoom, sort by name/size/type/date + reverse, Go to places/Computer/Trash/Network/recent,
+       bookmarks menu (add/edit/list), About. Menu state (checks, undo text, greyed items) follows the window.
 0.5.0: desktop icons can be placed freely with the mouse and keep their place after a restart; rubber-band
        selection; drop on a folder icon; Arrange icons by name.
 0.4.0: desktop icons (nema-files --desktop); undo of a folder moved across disks restores empty folders and permissions.

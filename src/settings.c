@@ -52,6 +52,10 @@ void nf_settings_load(void)
         s->sort_desc = get_bool(kf, "view", "sort-descending", FALSE);
         s->search_sub = get_bool(kf, "view", "search-subfolders", TRUE);
         s->preview   = get_bool(kf, "view", "preview", FALSE);
+        s->hide_menubar   = get_bool(kf, "view", "hide-menubar", FALSE);
+        s->hide_statusbar = get_bool(kf, "view", "hide-statusbar", FALSE);
+        s->hide_sidebar   = get_bool(kf, "view", "hide-sidebar", FALSE);
+        s->hide_toolbar   = get_bool(kf, "view", "hide-toolbar", FALSE);
         s->sb_hide_desktop = get_bool(kf, "sidebar", "hide-desktop", FALSE);
         s->sb_hide_trash   = get_bool(kf, "sidebar", "hide-trash", FALSE);
         g_free(s->wallpaper);
@@ -85,6 +89,10 @@ gboolean nf_settings_save(void)
     g_key_file_set_boolean(kf, "view", "sort-descending", s->sort_desc);
     g_key_file_set_boolean(kf, "view", "search-subfolders", s->search_sub);
     g_key_file_set_boolean(kf, "view", "preview", s->preview);
+    g_key_file_set_boolean(kf, "view", "hide-menubar", s->hide_menubar);
+    g_key_file_set_boolean(kf, "view", "hide-statusbar", s->hide_statusbar);
+    g_key_file_set_boolean(kf, "view", "hide-sidebar", s->hide_sidebar);
+    g_key_file_set_boolean(kf, "view", "hide-toolbar", s->hide_toolbar);
     g_key_file_set_boolean(kf, "sidebar", "hide-desktop", s->sb_hide_desktop);
     g_key_file_set_boolean(kf, "sidebar", "hide-trash", s->sb_hide_trash);
     if (s->wallpaper && *s->wallpaper)

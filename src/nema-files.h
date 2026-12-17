@@ -5,12 +5,13 @@
 #include <gio/gdesktopappinfo.h>
 #include <errno.h>
 
-#define NF_VERSION "0.5.0"
+#define NF_VERSION "0.6.0"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
     int      width, height, sidebar;
     gboolean maximized, hidden, icons, sort_desc, search_sub, preview, sb_hide_desktop, sb_hide_trash;
+    gboolean hide_menubar, hide_statusbar, hide_sidebar, hide_toolbar;   /* View menu */
     char    *sort;                 /* name, size, type or modified */
     char    *wallpaper;            /* desktop picture, used when the screen has no compositor */
     char   **recent;               /* recently visited folders (URIs), newest first */
@@ -83,6 +84,10 @@ void       nf_view_set_icons(NfView *v, gboolean icons);
 void       nf_view_set_filter(NfView *v, const char *text, gboolean recursive);   /* recursive: look in subfolders too */
 GList     *nf_view_selected(NfView *v);          /* GFile*, free with g_object_unref */
 void       nf_view_select_all(NfView *v);
+void       nf_view_invert_selection(NfView *v);
+int        nf_view_select_pattern(NfView *v, const char *pattern, gboolean select);   /* returns the number of matches */
+void       nf_view_set_sort(NfView *v, const char *key, gboolean descending);        /* name, size, type, modified */
+void       nf_view_zoom(NfView *v, int delta);                                         /* +1 bigger, -1 smaller, 0 normal */
 void       nf_view_open_selected(NfView *v);
 void       nf_view_focus(NfView *v);
 /* the action a drop would do: move by default, copy while Ctrl is held (0 = nothing possible) */
