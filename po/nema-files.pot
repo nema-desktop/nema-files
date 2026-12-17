@@ -155,9 +155,6 @@ msgid "Cannot connect"
 msgstr ""
 
 #: src/window.c:702
-msgid "Enter an address such as smb://server/share, sftp://host or ftp://host."
-msgstr ""
-
 #: src/window.c:749 src/desktop.c:706
 #, c-format
 msgid "Undo: %s"
@@ -818,4 +815,247 @@ msgstr ""
 
 #: src/desktop.c:714
 msgid "Arrange icons by name"
+msgstr ""
+
+msgid "(no bookmarks)"
+msgstr ""
+
+msgid "About Nema Files"
+msgstr ""
+
+msgid "Access Date"
+msgstr ""
+
+msgid "Add Bookmark"
+msgstr ""
+
+msgid "Cannot open as administrator"
+msgstr ""
+
+msgid "Close All Windows"
+msgstr ""
+
+msgid "Close Tab"
+msgstr ""
+
+msgid "Close Window"
+msgstr ""
+
+msgid "Computer"
+msgstr ""
+
+msgid "Connect to Server…"
+msgstr ""
+
+msgid "Copy Location"
+msgstr ""
+
+msgid "Copy to Other Pane"
+msgstr ""
+
+msgid "Delete Permanently"
+msgstr ""
+
+msgid "Deselect Items Matching…"
+msgstr ""
+
+msgid "Deselect items matching"
+msgstr ""
+
+msgid "Desktop"
+msgstr ""
+
+msgid "Documents"
+msgstr ""
+
+msgid "Downloads"
+msgstr ""
+
+msgid "Duplicate"
+msgstr ""
+
+msgid "Edit Bookmarks…"
+msgstr ""
+
+msgid "Empty Trash"
+msgstr ""
+
+msgid "Enter Location…"
+msgstr ""
+
+msgid "Extract Here"
+msgstr ""
+
+msgid "Icons"
+msgstr ""
+
+msgid "Invert Selection"
+msgstr ""
+
+msgid "Keyboard Shortcuts…"
+msgstr ""
+
+msgid "List"
+msgstr ""
+
+msgid "Make Link"
+msgstr ""
+
+msgid "Menu Bar"
+msgstr ""
+
+msgid "Modification Date"
+msgstr ""
+
+msgid "Move to Other Pane"
+msgstr ""
+
+msgid "Move to Trash"
+msgstr ""
+
+msgid "Music"
+msgstr ""
+
+msgid "New Empty File"
+msgstr ""
+
+msgid "New Folder"
+msgstr ""
+
+msgid "New Tab"
+msgstr ""
+
+msgid "New Window"
+msgstr ""
+
+msgid "No item in this folder matches the pattern."
+msgstr ""
+
+msgid "No match"
+msgstr ""
+
+msgid "Normal Size"
+msgstr ""
+
+msgid "Only local folders can be opened this way."
+msgstr ""
+
+msgid "Open With Other Application…"
+msgstr ""
+
+msgid "Open as Administrator"
+msgstr ""
+
+msgid "Open in New Tab"
+msgstr ""
+
+msgid "Open in New Window"
+msgstr ""
+
+msgid "Open in Terminal"
+msgstr ""
+
+msgid "Paste Into Folder"
+msgstr ""
+
+msgid "Pictures"
+msgstr ""
+
+msgid "Press F3 to open a second pane."
+msgstr ""
+
+msgid "Preview Pane"
+msgstr ""
+
+msgid "Recent Places"
+msgstr ""
+
+msgid "Restore from Trash"
+msgstr ""
+
+msgid "Reverse Order"
+msgstr ""
+
+msgid "Search…"
+msgstr ""
+
+msgid "Select All"
+msgstr ""
+
+msgid "Select Items Matching…"
+msgstr ""
+
+msgid "Select items matching"
+msgstr ""
+
+msgid "Show / hide menu bar"
+msgstr ""
+
+msgid "Show Hidden Files"
+msgstr ""
+
+msgid "Show This Folder in Other Pane"
+msgstr ""
+
+msgid "Sidebar Places"
+msgstr ""
+
+msgid "Sort By"
+msgstr ""
+
+msgid "Split View"
+msgstr ""
+
+msgid "Split view is off"
+msgstr ""
+
+msgid "Status Bar"
+msgstr ""
+
+msgid "The file manager of Nema Desktop."
+msgstr ""
+
+msgid "Toolbar"
+msgstr ""
+
+msgid "Type a path (Ctrl+L)"
+msgstr ""
+
+msgid "Up"
+msgstr ""
+
+msgid "Videos"
+msgstr ""
+
+msgid "Visible Columns"
+msgstr ""
+
+msgid "Zoom In"
+msgstr ""
+
+msgid "Zoom Out"
+msgstr ""
+
+msgid "_Bookmarks"
+msgstr ""
+
+msgid "_Edit"
+msgstr ""
+
+msgid "_File"
+msgstr ""
+
+msgid "_Go"
+msgstr ""
+
+msgid "_Help"
+msgstr ""
+
+msgid "_View"
+msgstr ""
+
+msgid "nema-files must be installed in PATH."
+msgstr ""
+
+msgid "pkexec (polkit) is not installed."
 msgstr ""

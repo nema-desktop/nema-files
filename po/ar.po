@@ -854,3 +854,246 @@ msgstr "فتح بواسطة…"
 #: src/desktop.c:714
 msgid "Arrange icons by name"
 msgstr "ترتيب الأيقونات حسب الاسم"
+
+msgid "(no bookmarks)"
+msgstr "(لا توجد إشارات)"
+
+msgid "About Nema Files"
+msgstr "عن مدير ملفات نيما"
+
+msgid "Access Date"
+msgstr "تاريخ الوصول"
+
+msgid "Add Bookmark"
+msgstr "إضافة إشارة"
+
+msgid "Cannot open as administrator"
+msgstr "تعذر الفتح بصلاحيات المدير"
+
+msgid "Close All Windows"
+msgstr "إغلاق كل النوافذ"
+
+msgid "Close Tab"
+msgstr "إغلاق التبويب"
+
+msgid "Close Window"
+msgstr "إغلاق النافذة"
+
+msgid "Computer"
+msgstr "الحاسوب"
+
+msgid "Connect to Server…"
+msgstr "الاتصال بخادم…"
+
+msgid "Copy Location"
+msgstr "نسخ المسار"
+
+msgid "Copy to Other Pane"
+msgstr "نسخ إلى اللوحة الأخرى"
+
+msgid "Delete Permanently"
+msgstr "حذف نهائي"
+
+msgid "Deselect Items Matching…"
+msgstr "إلغاء تحديد العناصر المطابقة…"
+
+msgid "Deselect items matching"
+msgstr "إلغاء تحديد العناصر المطابقة"
+
+msgid "Desktop"
+msgstr "سطح المكتب"
+
+msgid "Documents"
+msgstr "المستندات"
+
+msgid "Downloads"
+msgstr "التنزيلات"
+
+msgid "Duplicate"
+msgstr "تكرار"
+
+msgid "Edit Bookmarks…"
+msgstr "تحرير الإشارات…"
+
+msgid "Empty Trash"
+msgstr "إفراغ سلة المهملات"
+
+msgid "Enter Location…"
+msgstr "إدخال مسار…"
+
+msgid "Extract Here"
+msgstr "فك الضغط هنا"
+
+msgid "Icons"
+msgstr "أيقونات"
+
+msgid "Invert Selection"
+msgstr "عكس التحديد"
+
+msgid "Keyboard Shortcuts…"
+msgstr "اختصارات لوحة المفاتيح…"
+
+msgid "List"
+msgstr "قائمة"
+
+msgid "Make Link"
+msgstr "إنشاء رابط"
+
+msgid "Menu Bar"
+msgstr "شريط القوائم"
+
+msgid "Modification Date"
+msgstr "تاريخ التعديل"
+
+msgid "Move to Other Pane"
+msgstr "نقل إلى اللوحة الأخرى"
+
+msgid "Move to Trash"
+msgstr "نقل إلى سلة المهملات"
+
+msgid "Music"
+msgstr "الموسيقى"
+
+msgid "New Empty File"
+msgstr "ملف فارغ جديد"
+
+msgid "New Folder"
+msgstr "مجلد جديد"
+
+msgid "New Tab"
+msgstr "تبويب جديد"
+
+msgid "New Window"
+msgstr "نافذة جديدة"
+
+msgid "No item in this folder matches the pattern."
+msgstr "لا يوجد عنصر في هذا المجلد يطابق النمط."
+
+msgid "No match"
+msgstr "لا توجد مطابقة"
+
+msgid "Normal Size"
+msgstr "الحجم العادي"
+
+msgid "Only local folders can be opened this way."
+msgstr "لا يمكن فتح إلا المجلدات المحلية بهذه الطريقة."
+
+msgid "Open With Other Application…"
+msgstr "فتح بتطبيق آخر…"
+
+msgid "Open as Administrator"
+msgstr "فتح كمدير"
+
+msgid "Open in New Tab"
+msgstr "فتح في تبويب جديد"
+
+msgid "Open in New Window"
+msgstr "فتح في نافذة جديدة"
+
+msgid "Open in Terminal"
+msgstr "فتح في الطرفية"
+
+msgid "Paste Into Folder"
+msgstr "لصق داخل المجلد"
+
+msgid "Pictures"
+msgstr "الصور"
+
+msgid "Press F3 to open a second pane."
+msgstr "اضغط F3 لفتح لوحة ثانية."
+
+msgid "Preview Pane"
+msgstr "لوحة المعاينة"
+
+msgid "Recent Places"
+msgstr "الأماكن الأخيرة"
+
+msgid "Restore from Trash"
+msgstr "استعادة من المهملات"
+
+msgid "Reverse Order"
+msgstr "ترتيب عكسي"
+
+msgid "Search…"
+msgstr "بحث…"
+
+msgid "Select All"
+msgstr "تحديد الكل"
+
+msgid "Select Items Matching…"
+msgstr "تحديد العناصر المطابقة…"
+
+msgid "Select items matching"
+msgstr "تحديد العناصر المطابقة"
+
+msgid "Show / hide menu bar"
+msgstr "إظهار / إخفاء شريط القوائم"
+
+msgid "Show Hidden Files"
+msgstr "إظهار الملفات المخفية"
+
+msgid "Show This Folder in Other Pane"
+msgstr "عرض هذا المجلد في اللوحة الأخرى"
+
+msgid "Sidebar Places"
+msgstr "أماكن الشريط الجانبي"
+
+msgid "Sort By"
+msgstr "ترتيب حسب"
+
+msgid "Split View"
+msgstr "عرض مقسوم"
+
+msgid "Split view is off"
+msgstr "العرض المقسوم مغلق"
+
+msgid "Status Bar"
+msgstr "شريط الحالة"
+
+msgid "The file manager of Nema Desktop."
+msgstr "مدير ملفات سطح مكتب نيما."
+
+msgid "Toolbar"
+msgstr "شريط الأدوات"
+
+msgid "Type a path (Ctrl+L)"
+msgstr "اكتب مساراً (Ctrl+L)"
+
+msgid "Up"
+msgstr "أعلى"
+
+msgid "Videos"
+msgstr "الفيديو"
+
+msgid "Visible Columns"
+msgstr "الأعمدة الظاهرة"
+
+msgid "Zoom In"
+msgstr "تكبير"
+
+msgid "Zoom Out"
+msgstr "تصغير"
+
+msgid "_Bookmarks"
+msgstr "_الإشارات"
+
+msgid "_Edit"
+msgstr "_تحرير"
+
+msgid "_File"
+msgstr "_ملف"
+
+msgid "_Go"
+msgstr "_انتقال"
+
+msgid "_Help"
+msgstr "_مساعدة"
+
+msgid "_View"
+msgstr "_عرض"
+
+msgid "nema-files must be installed in PATH."
+msgstr "يجب تثبيت nema-files داخل PATH."
+
+msgid "pkexec (polkit) is not installed."
+msgstr "pkexec (polkit) غير مثبت."

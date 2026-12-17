@@ -1,3 +1,7 @@
+0.7.0: breadcrumb path bar (click any folder of the path; Ctrl+L or the pencil to type); split view (F3) with copy/move to the other pane (Shift+F5 / Shift+F6);
+       choose list columns (permissions, owner, group, access date) from View > Visible Columns; File > Open as Administrator (pkexec);
+       big folders: 60 000 files now load in seconds (before they never finished); Arabic text for the new menus.
+       The preview pane moved to Shift+F3 because F3 is the split view (as in Nemo).
 0.6.0: Nemo-style menu bar (File, Edit, View, Go, Bookmarks, Help) with all the Nemo functions: new window/tab/folder/file, open in tab/window/terminal,
        close tab/window/all, duplicate, make link, paste into folder, select all/invert/by pattern, show hidden files, icon/list view,
        show/hide menu bar (Ctrl+M), toolbar, sidebar, status bar, zoom, sort by name/size/type/date + reverse, Go to places/Computer/Trash/Network/recent,

@@ -4,6 +4,10 @@ typedef struct {
     GtkWidget *window, *notebook, *places, *paned, *path, *status, *search_bar, *search, *subdirs;
     GtkWidget *back, *forward, *up, *icons_btn, *undo_item, *redo_item, *hidden_item, *icons_item, *preview_item;
     GtkWidget *preview, *ppaned;
+    GtkWidget *crumb_stack, *crumb_box, *crumb_scroll, *split_paned, *split_box;
+    NfView    *split_view;
+    GtkWidget *mb_sbdesktop, *mb_sbtrash;
+    gboolean   split_active;
     guint      preview_timer;
     GtkWidget *recent_item, *sbdesktop_item, *sbtrash_item;
     char      *last_uri;
@@ -27,6 +31,8 @@ static NfView *view_at(Win *w, int page)
 
 static NfView *current(Win *w)
 {
+    if (w->split_active && w->split_view)
+        return w->split_view;
     return view_at(w, gtk_notebook_get_current_page(GTK_NOTEBOOK(w->notebook)));
 }
 
@@ -71,6 +77,76 @@ static void preview_later(Win *w)
     w->preview_timer = g_timeout_add(150, preview_now, w);
 }
 
+
+/* ---- breadcrumb path bar: a button for every folder of the path; Ctrl+L (or the pencil) types a path ---- */
+static void show_crumbs(Win *w) { gtk_stack_set_visible_child_name(GTK_STACK(w->crumb_stack), "crumbs"); }
+
+static void on_crumb_clicked(GtkButton *b, Win *w)
+{
+    GFile *f = g_file_new_for_uri(g_object_get_data(G_OBJECT(b), "uri"));
+    if (current(w))
+        nf_view_go(current(w), f);
+    g_object_unref(f);
+    if (current(w))
+        nf_view_focus(current(w));
+}
+
+static void crumb_scroll_end(GtkWidget *scroll)
+{
+    GtkAdjustment *a = gtk_scrolled_window_get_hadjustment(GTK_SCROLLED_WINDOW(scroll));
+    gtk_adjustment_set_value(a, gtk_adjustment_get_upper(a));
+}
+
+static gboolean crumb_scroll_later(gpointer data) { crumb_scroll_end(data); return G_SOURCE_REMOVE; }
+
+static void update_crumbs(Win *w, GFile *dir)
+{
+    GList *kids = gtk_container_get_children(GTK_CONTAINER(w->crumb_box));
+    for (GList *l = kids; l; l = l->next)
+        gtk_widget_destroy(l->data);
+    g_list_free(kids);
+    GList *chain = NULL;                       /* root first */
+    for (GFile *f = g_object_ref(dir); f;) {
+        chain = g_list_prepend(chain, f);
+        f = g_file_get_parent(f);
+    }
+    GFile *home = g_file_new_for_path(g_get_home_dir());
+    for (GList *l = chain; l; l = l->next) {
+        GFile *f = l->data;
+        char *label;
+        if (!l->prev) {
+            if (g_file_has_uri_scheme(f, "trash")) label = g_strdup(_("Trash"));
+            else if (g_file_is_native(f)) label = g_strdup("/");
+            else label = g_file_get_parse_name(f);
+        } else if (g_file_equal(f, home)) {
+            label = g_strdup(_("Home"));
+        } else {
+            label = g_file_get_basename(f);
+        }
+        if (g_file_equal(f, home) && l->prev) {          /* hide everything above the home folder */
+            GList *kids2 = gtk_container_get_children(GTK_CONTAINER(w->crumb_box));
+            for (GList *k = kids2; k; k = k->next)
+                gtk_widget_destroy(k->data);
+            g_list_free(kids2);
+        }
+        GtkWidget *b = gtk_button_new_with_label(label);
+        gtk_button_set_relief(GTK_BUTTON(b), GTK_RELIEF_NONE);
+        if (!l->next)
+            gtk_style_context_add_class(gtk_widget_get_style_context(b), "suggested-action");
+        char *uri = g_file_get_uri(f);
+        g_object_set_data_full(G_OBJECT(b), "uri", uri, g_free);
+        g_signal_connect(b, "clicked", G_CALLBACK(on_crumb_clicked), w);
+        gtk_box_pack_start(GTK_BOX(w->crumb_box), b, FALSE, FALSE, 0);
+        if (l->next)
+            gtk_box_pack_start(GTK_BOX(w->crumb_box), gtk_label_new("›"), FALSE, FALSE, 0);
+        g_free(label);
+    }
+    g_object_unref(home);
+    g_list_free_full(chain, g_object_unref);
+    gtk_widget_show_all(w->crumb_box);
+    g_idle_add(crumb_scroll_later, w->crumb_scroll);
+}
+
 static void refresh(Win *w)
 {
     NfView *v = current(w);
@@ -91,6 +167,7 @@ static void refresh(Win *w)
     gtk_widget_set_sensitive(w->up, up != NULL);
     g_clear_object(&up);
     gtk_places_sidebar_set_location(GTK_PLACES_SIDEBAR(w->places), dir);
+    update_crumbs(w, dir);
     preview_later(w);
     char *uri = g_file_get_uri(dir);
     if (g_strcmp0(uri, w->last_uri) && !g_file_has_uri_scheme(dir, "trash")) {   /* a new place */
@@ -505,7 +582,7 @@ static const struct { const char *cmd, *accel; gboolean files_only; } default_ke
     { "location", "<Control>l", FALSE }, { "search", "<Control>f", FALSE }, { "copy", "<Control>c", TRUE },
     { "cut", "<Control>x", TRUE }, { "paste", "<Control>v", TRUE }, { "selectall", "<Control>a", TRUE },
     { "undo", "<Control>z", TRUE }, { "redo", "<Control>y", TRUE }, { "redo", "<Control><Shift>z", TRUE }, { "newfolder", "<Control><Shift>n", FALSE },
-    { "reload", "F5", FALSE }, { "rename", "F2", TRUE }, { "terminal", "F4", FALSE }, { "preview", "F3", FALSE },
+    { "reload", "F5", FALSE }, { "rename", "F2", TRUE }, { "terminal", "F4", FALSE }, { "split", "F3", FALSE }, { "preview", "<Shift>F3", FALSE }, { "copyother", "<Shift>F5", TRUE }, { "moveother", "<Shift>F6", TRUE },
     { "trash", "Delete", TRUE }, { "delete", "<Shift>Delete", TRUE }, { "up", "BackSpace", TRUE },
     { "compress", "", FALSE }, { "bookmark", "<Control>d", FALSE }, { "copypath", "<Control><Shift>c", TRUE },
     { "connect", "<Control>k", FALSE }, { "network", "", FALSE },
@@ -595,6 +672,125 @@ static void apply_sidebar(Win *w)
 }
 
 /* ---- every command goes through here (menus, buttons, keys) ---- */
+
+/* ---- split view: a second folder next to the tabs (F3); copy/move between the two panes ---- */
+static gboolean split_ready(gpointer data)
+{
+    Win *w = data;
+    if (w->split_view) {
+        int width = gtk_widget_get_allocated_width(w->split_paned);
+        gtk_paned_set_position(GTK_PANED(w->split_paned), width > 100 ? width / 2 : 400);
+        nf_view_focus(w->split_view);
+    }
+    return G_SOURCE_REMOVE;
+}
+
+static void toggle_split(Win *w)
+{
+    if (w->split_view) {
+        gtk_widget_destroy(nf_view_widget(w->split_view));
+        w->split_view = NULL;
+        w->split_active = FALSE;
+        gtk_widget_hide(w->split_box);
+        nf_view_focus(current(w));
+        refresh(w);
+        return;
+    }
+    NfView *main_view = current(w);
+    GFile *dir = main_view ? g_object_ref(nf_view_dir(main_view)) : g_file_new_for_path(g_get_home_dir());
+    w->split_view = nf_view_new(dir, on_view_changed, w);
+    g_object_unref(dir);
+    nf_view_set_hidden(w->split_view, w->hidden);
+    nf_view_set_icons(w->split_view, w->icons);
+    nf_view_set_sort(w->split_view, nf_settings()->sort, nf_settings()->sort_desc);
+    gtk_container_add(GTK_CONTAINER(w->split_box), nf_view_widget(w->split_view));
+    gtk_widget_show_all(w->split_box);
+    w->split_active = TRUE;
+    g_idle_add(split_ready, w);
+    refresh(w);
+}
+
+/* the view that is not the active one */
+static NfView *other_pane(Win *w)
+{
+    if (!w->split_view)
+        return NULL;
+    return w->split_active ? view_at(w, gtk_notebook_get_current_page(GTK_NOTEBOOK(w->notebook))) : w->split_view;
+}
+
+static void to_other_pane(Win *w, NfOpKind kind)
+{
+    NfView *other = other_pane(w), *me = current(w);
+    if (!other || !me) {
+        nf_error(GTK_WINDOW(w->window), _("Split view is off"), _("Press F3 to open a second pane."));
+        return;
+    }
+    GList *sel = nf_view_selected(me);
+    if (sel) {
+        nf_ops_start(GTK_WINDOW(w->window), kind, sel, nf_view_dir(other));
+        g_list_free_full(sel, g_object_unref);
+    }
+}
+
+static gboolean on_set_focus(GtkWindow *win, GtkWidget *focus, Win *w)
+{
+    (void)win;
+    if (!w->split_view || !focus)
+        return FALSE;
+    gboolean in_split = gtk_widget_is_ancestor(focus, nf_view_widget(w->split_view));
+    if (!in_split && !gtk_widget_is_ancestor(focus, w->notebook))
+        return FALSE;                    /* focus went to the path bar, a menu...: keep the active pane */
+    if (in_split != w->split_active) {
+        w->split_active = in_split;
+        refresh(w);
+    }
+    return FALSE;
+}
+
+/* open a folder with administrator rights (polkit) */
+static void open_as_root(Win *w)
+{
+    NfView *v = current(w);
+    if (!v)
+        return;
+    GFile *target = NULL;
+    GList *sel = nf_view_selected(v);
+    if (sel && !sel->next && g_file_query_file_type(sel->data, G_FILE_QUERY_INFO_NONE, NULL) == G_FILE_TYPE_DIRECTORY)
+        target = g_object_ref(sel->data);
+    g_list_free_full(sel, g_object_unref);
+    if (!target)
+        target = g_object_ref(nf_view_dir(v));
+    char *path = g_file_get_path(target);
+    g_object_unref(target);
+    if (!path) {
+        nf_error(GTK_WINDOW(w->window), _("Cannot open as administrator"), _("Only local folders can be opened this way."));
+        return;
+    }
+    char *pk = g_find_program_in_path("pkexec");
+    char *self = g_find_program_in_path("nema-files");
+    if (!pk || !self) {
+        nf_error(GTK_WINDOW(w->window), _("Cannot open as administrator"),
+                 !pk ? _("pkexec (polkit) is not installed.") : _("nema-files must be installed in PATH."));
+    } else {
+        const char *disp = g_getenv("DISPLAY"), *xa = g_getenv("XAUTHORITY");
+        char *d = g_strdup_printf("DISPLAY=%s", disp ? disp : ":0");
+        char *x = xa ? g_strdup_printf("XAUTHORITY=%s", xa) : g_strdup("NF_X=1");
+        char *dbus = g_find_program_in_path("dbus-run-session");
+        char *argv[12]; int n = 0;
+        argv[n++] = pk; argv[n++] = "env"; argv[n++] = d; argv[n++] = x;
+        argv[n++] = "NF_ROOT=1";
+        if (dbus) { argv[n++] = dbus; argv[n++] = "--"; }
+        argv[n++] = self; argv[n++] = path; argv[n] = NULL;
+        GError *err = NULL;
+        if (!g_spawn_async(NULL, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &err)) {
+            nf_error(GTK_WINDOW(w->window), _("Cannot open as administrator"), err->message);
+            g_error_free(err);
+        }
+        g_free(d); g_free(x); g_free(dbus);
+    }
+    g_free(pk); g_free(self); g_free(path);
+}
+
 static void run(Win *w, const char *cmd)
 {
     NfView *v = current(w);
@@ -648,7 +844,35 @@ static void run(Win *w, const char *cmd)
         nf_settings_save();
         for (int i = 0; view_at(w, i); i++)
             nf_view_set_hidden(view_at(w, i), w->hidden);
+        if (w->split_view)
+            nf_view_set_hidden(w->split_view, w->hidden);
     }
+    else if (!strncmp(cmd, "col:", 4)) {
+        NfSettings *cfg = nf_settings();
+        static const char *order[] = { "size", "type", "modified", "perm", "owner", "group", "accessed" };
+        char **cur = g_strsplit(cfg->columns ? cfg->columns : "size,type,modified", ",", -1);
+        GString *out = g_string_new(NULL);
+        for (guint i = 0; i < G_N_ELEMENTS(order); i++) {
+            gboolean on = g_strv_contains((const char *const *)cur, order[i]);
+            if (!strcmp(order[i], cmd + 4))
+                on = !on;
+            if (on)
+                g_string_append_printf(out, "%s%s", out->len ? "," : "", order[i]);
+        }
+        g_strfreev(cur);
+        g_free(cfg->columns);
+        cfg->columns = g_string_free(out, FALSE);
+        for (int i = 0; view_at(w, i); i++)
+            nf_view_set_columns(view_at(w, i), cfg->columns);
+        if (w->split_view)
+            nf_view_set_columns(w->split_view, cfg->columns);
+        nf_settings_save();
+    }
+    else if (!strcmp(cmd, "split"))     toggle_split(w);
+    else if (!strcmp(cmd, "copyother")) to_other_pane(w, NF_COPY);
+    else if (!strcmp(cmd, "moveother")) to_other_pane(w, NF_MOVE);
+    else if (!strcmp(cmd, "samedir"))   { NfView *o = other_pane(w); if (o && current(w)) nf_view_go(o, nf_view_dir(current(w))); }
+    else if (!strcmp(cmd, "openroot"))  open_as_root(w);
     else if (!strcmp(cmd, "preview")) {
         w->show_preview = !w->show_preview;
         nf_settings()->preview = w->show_preview;
@@ -723,7 +947,13 @@ static void run(Win *w, const char *cmd)
     else if (!strcmp(cmd, "viewicons")) { if (!w->icons) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), TRUE); }
     else if (!strcmp(cmd, "viewlist"))  { if (w->icons) gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), FALSE); }
     else if (!strcmp(cmd, "iconview"))  gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->icons_btn), !w->icons);
-    else if (!strcmp(cmd, "location"))  { gtk_widget_show(w->toolbar); gtk_widget_grab_focus(w->path); }
+    else if (!strcmp(cmd, "location"))  {
+        gtk_widget_show(w->toolbar);
+        gtk_stack_set_visible_child_name(GTK_STACK(w->crumb_stack), "entry");
+        NfView *cv = current(w);
+        if (cv) { char *pp = g_file_get_parse_name(nf_view_dir(cv)); gtk_entry_set_text(GTK_ENTRY(w->path), pp); g_free(pp); }
+        gtk_widget_grab_focus(w->path);
+    }
     else if (!strcmp(cmd, "closewindow")) gtk_window_close(GTK_WINDOW(w->window));
     else if (!strcmp(cmd, "closeall"))  g_application_quit(G_APPLICATION(gtk_window_get_application(GTK_WINDOW(w->window))));
     else if (!strcmp(cmd, "invert"))    nf_view_invert_selection(v);
@@ -751,6 +981,8 @@ static void run(Win *w, const char *cmd)
         else cfg->sort_desc = !cfg->sort_desc;
         for (int i = 0; view_at(w, i); i++)
             nf_view_set_sort(view_at(w, i), cfg->sort, cfg->sort_desc);
+        if (w->split_view)
+            nf_view_set_sort(w->split_view, cfg->sort, cfg->sort_desc);
         nf_settings_save();
     }
     else if (!strcmp(cmd, "sidebar") || !strcmp(cmd, "statusbar") || !strcmp(cmd, "toolbar") || !strcmp(cmd, "menubar")) {
@@ -977,12 +1209,32 @@ static gboolean on_key(GtkWidget *widget, GdkEventKey *e, Win *w)
     return FALSE;
 }
 
+static gboolean on_path_focus_out(GtkWidget *e, GdkEvent *ev, Win *w)
+{
+    (void)e; (void)ev;
+    show_crumbs(w);
+    return FALSE;
+}
+
+static gboolean on_path_key(GtkWidget *e, GdkEventKey *ev, Win *w)
+{
+    (void)e;
+    if (ev->keyval == GDK_KEY_Escape) {
+        show_crumbs(w);
+        if (current(w))
+            nf_view_focus(current(w));
+        return TRUE;
+    }
+    return FALSE;
+}
+
 static void on_path_activate(GtkEntry *entry, Win *w)
 {
     GFile *f = g_file_parse_name(gtk_entry_get_text(entry));
     if (g_file_query_file_type(f, G_FILE_QUERY_INFO_NONE, NULL) == G_FILE_TYPE_DIRECTORY) {
         nf_view_go(current(w), f);
         nf_view_focus(current(w));
+        show_crumbs(w);
         refresh(w);
     } else {
         nf_error(GTK_WINDOW(w->window), _("Folder not found"), gtk_entry_get_text(entry));
@@ -1080,6 +1332,8 @@ static void on_icons_toggled(GtkToggleButton *b, Win *w)
     nf_settings_save();
     for (int i = 0; view_at(w, i); i++)
         nf_view_set_icons(view_at(w, i), w->icons);
+    if (w->split_view)
+        nf_view_set_icons(w->split_view, w->icons);
 }
 
 static GtkWidget *tool_button(GtkWidget *bar, const char *icon, const char *tip, const char *cmd)
@@ -1194,7 +1448,7 @@ static GtkWidget *gear_button(Win *w)
  * ====================================================================== */
 enum { NEED_SEL = 1, NEED_WRITE = 2, NEED_TRASH = 4 };
 enum { ST_NONE, ST_UNDO, ST_REDO, ST_HIDDEN, ST_ICONS, ST_LIST, ST_PREVIEW, ST_SIDEBAR, ST_STATUS, ST_TOOLBAR,
-       ST_MENUBAR, ST_SORT, ST_SORTREV, ST_BACK, ST_FORWARD };
+       ST_MENUBAR, ST_SORT, ST_SORTREV, ST_BACK, ST_FORWARD, ST_SPLIT, ST_SPLITON, ST_COL };
 
 typedef struct { GtkWidget *item, *label; int need, state; const char *arg; } SyncItem;
 
@@ -1270,6 +1524,10 @@ static void sync_menus(Win *w)
         case ST_ICONS:   on = w->icons; break;
         case ST_LIST:    on = !w->icons; break;
         case ST_PREVIEW: on = w->show_preview; break;
+        case ST_COL: { char **c = g_strsplit(cfg->columns ? cfg->columns : "size,type,modified", ",", -1);
+                       on = s->arg && g_strv_contains((const char *const *)c, s->arg); g_strfreev(c); break; }
+        case ST_SPLIT:   on = w->split_view != NULL; break;
+        case ST_SPLITON: if (!w->split_view) ok = FALSE; break;
         case ST_SIDEBAR: on = !cfg->hide_sidebar; break;
         case ST_STATUS:  on = !cfg->hide_statusbar; break;
         case ST_TOOLBAR: on = !cfg->hide_toolbar; break;
@@ -1282,6 +1540,8 @@ static void sync_menus(Win *w)
         if (GTK_IS_CHECK_MENU_ITEM(s->item))
             gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(s->item), on);
     }
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(w->mb_sbdesktop), !cfg->sb_hide_desktop);
+    gtk_check_menu_item_set_active(GTK_CHECK_MENU_ITEM(w->mb_sbtrash), !cfg->sb_hide_trash);
     w->updating = FALSE;
 }
 
@@ -1401,6 +1661,7 @@ static GtkWidget *build_menubar(Win *w)
     mb_item(w, m, _("Open in New Window"), "", "openwindow", SEL, 0, NULL, FALSE);
     mb_item(w, m, _("Open With Other Application…"), "", "openwithother", SEL, 0, NULL, FALSE);
     mb_item(w, m, _("Open in Terminal"), "F4", "terminal", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Open as Administrator"), "", "openroot", 0, 0, NULL, FALSE);
     mb_sep(m);
     mb_item(w, m, _("Compress…"), "", "compress", SEL | WR, 0, NULL, FALSE);
     mb_item(w, m, _("Extract Here"), "", "extract", SEL | WR, 0, NULL, FALSE);
@@ -1451,12 +1712,16 @@ static GtkWidget *build_menubar(Win *w)
     mb_item(w, m, _("Toolbar"), "", "toolbar", 0, ST_TOOLBAR, NULL, TRUE);
     mb_item(w, m, _("Sidebar"), "", "sidebar", 0, ST_SIDEBAR, NULL, TRUE);
     mb_item(w, m, _("Status Bar"), "", "statusbar", 0, ST_STATUS, NULL, TRUE);
-    mb_item(w, m, _("Preview Pane"), "F3", "preview", 0, ST_PREVIEW, NULL, TRUE);
+    mb_item(w, m, _("Preview Pane"), "Shift+F3", "preview", 0, ST_PREVIEW, NULL, TRUE);
+    mb_item(w, m, _("Split View"), "F3", "split", 0, ST_SPLIT, NULL, TRUE);
+    mb_item(w, m, _("Copy to Other Pane"), "Shift+F5", "copyother", SEL, ST_SPLITON, NULL, FALSE);
+    mb_item(w, m, _("Move to Other Pane"), "Shift+F6", "moveother", SEL | WR, ST_SPLITON, NULL, FALSE);
+    mb_item(w, m, _("Show This Folder in Other Pane"), "", "samedir", 0, ST_SPLITON, NULL, FALSE);
     GtkWidget *sbsub = gtk_menu_new();
     GtkWidget *sbit = gtk_menu_item_new_with_label(_("Sidebar Places"));
     g_object_set_data(G_OBJECT(sbsub), "nf-window", w->window);
-    check_item(sbsub, _("Show Desktop"), "sbdesktop");
-    check_item(sbsub, _("Show Trash"), "sbtrash");
+    w->mb_sbdesktop = check_item(sbsub, _("Show Desktop"), "sbdesktop");
+    w->mb_sbtrash = check_item(sbsub, _("Show Trash"), "sbtrash");
     gtk_menu_item_set_submenu(GTK_MENU_ITEM(sbit), sbsub);
     gtk_menu_shell_append(GTK_MENU_SHELL(m), sbit);
     mb_sep(m);
@@ -1464,6 +1729,17 @@ static GtkWidget *build_menubar(Win *w)
     mb_item(w, m, _("Zoom Out"), "", "zoomout", 0, 0, NULL, FALSE);
     mb_item(w, m, _("Normal Size"), "", "zoomnormal", 0, 0, NULL, FALSE);
     mb_sep(m);
+    GtkWidget *colit = gtk_menu_item_new_with_label(_("Visible Columns"));
+    GtkWidget *colm = gtk_menu_new();
+    mb_item(w, colm, _("Size"), "", "col:size", 0, ST_COL, "size", TRUE);
+    mb_item(w, colm, _("Type"), "", "col:type", 0, ST_COL, "type", TRUE);
+    mb_item(w, colm, _("Modification Date"), "", "col:modified", 0, ST_COL, "modified", TRUE);
+    mb_item(w, colm, _("Permissions"), "", "col:perm", 0, ST_COL, "perm", TRUE);
+    mb_item(w, colm, _("Owner"), "", "col:owner", 0, ST_COL, "owner", TRUE);
+    mb_item(w, colm, _("Group"), "", "col:group", 0, ST_COL, "group", TRUE);
+    mb_item(w, colm, _("Access Date"), "", "col:accessed", 0, ST_COL, "accessed", TRUE);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(colit), colm);
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), colit);
     GtkWidget *sortit = gtk_menu_item_new_with_label(_("Sort By"));
     GtkWidget *sort = gtk_menu_new();
     mb_item(w, sort, _("Name"), "", "sort:name", 0, ST_SORT, "name", TRUE);
@@ -1602,8 +1878,19 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     w->path = gtk_entry_new();
     gtk_widget_set_hexpand(w->path, TRUE);
     gtk_entry_set_width_chars(GTK_ENTRY(w->path), 45);
-    gtk_header_bar_set_custom_title(GTK_HEADER_BAR(bar), w->path);
+    w->crumb_stack = gtk_stack_new();
+    gtk_widget_set_hexpand(w->crumb_stack, TRUE);
+    w->crumb_box = gtk_box_new(GTK_ORIENTATION_HORIZONTAL, 0);
+    w->crumb_scroll = gtk_scrolled_window_new(NULL, NULL);
+    gtk_scrolled_window_set_policy(GTK_SCROLLED_WINDOW(w->crumb_scroll), GTK_POLICY_EXTERNAL, GTK_POLICY_NEVER);
+    gtk_container_add(GTK_CONTAINER(w->crumb_scroll), w->crumb_box);
+    gtk_stack_add_named(GTK_STACK(w->crumb_stack), w->crumb_scroll, "crumbs");
+    gtk_stack_add_named(GTK_STACK(w->crumb_stack), w->path, "entry");
+    gtk_header_bar_set_custom_title(GTK_HEADER_BAR(bar), w->crumb_stack);
     g_signal_connect(w->path, "activate", G_CALLBACK(on_path_activate), w);
+    g_signal_connect(w->path, "focus-out-event", G_CALLBACK(on_path_focus_out), w);
+    g_signal_connect(w->path, "key-press-event", G_CALLBACK(on_path_key), w);
+    (void)tool_button(bar, "document-edit-symbolic", _("Type a path (Ctrl+L)"), "location");
 
     gtk_header_bar_pack_end(GTK_HEADER_BAR(bar), gear_button(w));
     w->icons_btn = gtk_toggle_button_new();
@@ -1653,7 +1940,11 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     gtk_notebook_set_scrollable(GTK_NOTEBOOK(w->notebook), TRUE);
     gtk_notebook_set_show_border(GTK_NOTEBOOK(w->notebook), FALSE);
     w->ppaned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
-    gtk_paned_pack1(GTK_PANED(w->ppaned), w->notebook, TRUE, FALSE);
+    w->split_paned = gtk_paned_new(GTK_ORIENTATION_HORIZONTAL);
+    w->split_box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 0);
+    gtk_paned_pack1(GTK_PANED(w->split_paned), w->notebook, TRUE, FALSE);
+    gtk_paned_pack2(GTK_PANED(w->split_paned), w->split_box, TRUE, FALSE);
+    gtk_paned_pack1(GTK_PANED(w->ppaned), w->split_paned, TRUE, FALSE);
     w->preview = nf_preview_new();
     gtk_paned_pack2(GTK_PANED(w->ppaned), w->preview, FALSE, FALSE);
     gtk_paned_pack2(GTK_PANED(w->paned), w->ppaned, TRUE, FALSE);
@@ -1674,6 +1965,8 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     w->show_preview = cfg->preview;
     gtk_widget_show_all(w->window);
     gtk_widget_set_visible(w->preview, w->show_preview);
+    gtk_widget_hide(w->split_box);
+    g_signal_connect(w->window, "set-focus", G_CALLBACK(on_set_focus), w);
     gtk_widget_set_visible(w->menubar, !cfg->hide_menubar);
     gtk_widget_set_visible(w->toolbar, !cfg->hide_toolbar);
     gtk_widget_set_visible(w->places, !cfg->hide_sidebar);

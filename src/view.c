@@ -1,9 +1,10 @@
 #include "nema-files.h"
+#include <sys/stat.h>
 
-enum { C_ICON, C_NAME, C_SIZE_TEXT, C_TYPE, C_TIME_TEXT, C_SIZE, C_TIME, C_ISDIR, C_FILE, C_THUMB, N_COLS };
+enum { C_ICON, C_NAME, C_SIZE_TEXT, C_TYPE, C_TIME_TEXT, C_SIZE, C_TIME, C_ISDIR, C_FILE, C_THUMB, C_PERM, C_OWNER, C_GROUP, C_ATIME_TEXT, N_COLS };
 
 #define ATTRS "standard::name,standard::display-name,standard::type,standard::size,standard::icon," \
-              "standard::content-type,standard::is-hidden,standard::is-backup,standard::target-uri,time::modified"
+              "standard::content-type,standard::is-hidden,standard::is-backup,standard::target-uri,time::modified,time::access,unix::mode,owner::user,owner::group"
 
 struct _NfView {
     GtkWidget    *stack, *tree, *icons;
@@ -23,6 +24,7 @@ struct _NfView {
     GHashTable   *reselect;
     gboolean      searching, search_limited;
     GtkCellRenderer *pix_list, *pix_icons;
+    gboolean detached;          /* folder still loading: the views are not attached (see load) */
 
     GList        *saved;               /* icon view: the selection before a press, put back afterwards */
     gboolean      keep_sel, dragged;   /* a press on a selected row must not drop the other selected rows */
@@ -36,11 +38,17 @@ static void load(NfView *v);
 static void query_free_space(NfView *v);
 static void detach(NfView *v);
 static void attach(NfView *v);
+static void build_models(NfView *v);
 
 static void notify(NfView *v) { v->changed(v, v->data); }
 
 static void update_status(NfView *v)
 {
+    if (v->detached) {
+        g_strlcpy(v->status, _("Loading…"), sizeof v->status);
+        notify(v);
+        return;
+    }
     int items = gtk_tree_model_iter_n_children(v->sort, NULL);
     GList *sel = nf_view_selected(v);
     int n = g_list_length(sel);
@@ -203,8 +211,26 @@ static void add_row_in(NfView *v, GFileInfo *info, GFile *parent, const char *sh
 
     GIcon *icon = g_file_info_get_icon(info) ? g_object_ref(g_file_info_get_icon(info)) : NULL;
     char *title = g_strdup(g_file_info_get_display_name(info));
+    char perm[11] = "----------";
+    if (g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_UNIX_MODE)) {
+        guint32 m = g_file_info_get_attribute_uint32(info, G_FILE_ATTRIBUTE_UNIX_MODE);
+        perm[0] = is_dir ? 'd' : S_ISLNK(m) ? 'l' : '-';
+        const char *rwx = "rwxrwxrwx";
+        for (int i = 0; i < 9; i++)
+            perm[i + 1] = (m & (1u << (8 - i))) ? rwx[i] : '-';
+    } else {
+        perm[0] = 0;
+    }
+    const char *owner = g_file_info_get_attribute_string(info, G_FILE_ATTRIBUTE_OWNER_USER);
+    const char *group = g_file_info_get_attribute_string(info, G_FILE_ATTRIBUTE_OWNER_GROUP);
+    GDateTime *adt = g_date_time_new_from_unix_local(g_file_info_get_attribute_uint64(info, G_FILE_ATTRIBUTE_TIME_ACCESS));
+    char *atime_text = adt && g_file_info_has_attribute(info, G_FILE_ATTRIBUTE_TIME_ACCESS) ? g_date_time_format(adt, "%Y-%m-%d %H:%M") : g_strdup("");
+    if (adt) g_date_time_unref(adt);
     GtkTreeIter row;
     gtk_list_store_append(v->store, &row);
+    gtk_list_store_set(v->store, &row, C_PERM, perm, C_OWNER, owner ? owner : "", C_GROUP, group ? group : "",
+                       C_ATIME_TEXT, atime_text, -1);
+    g_free(atime_text);
     gtk_list_store_set(v->store, &row,
         C_ICON, icon, C_NAME, shown_name ? shown_name : title,
         C_SIZE_TEXT, size_text, C_TYPE, type, C_TIME_TEXT, time_text,
@@ -227,6 +253,8 @@ static void add_row(NfView *v, GFileInfo *info)
     add_row_in(v, info, v->dir, NULL);
 }
 
+static void finish_load(NfView *v);
+
 static void on_batch(GObject *src, GAsyncResult *res, gpointer data)
 {
     Load *l = data;
@@ -242,7 +270,8 @@ static void on_batch(GObject *src, GAsyncResult *res, gpointer data)
         if (error)
             g_snprintf(l->v->status, sizeof l->v->status, "%s", error->message), notify(l->v);
         else
-            restore_selection(l->v), update_status(l->v);
+            finish_load(l->v), restore_selection(l->v), update_status(l->v);
+        finish_load(l->v);
         g_clear_error(&error);
         load_free(l);
         return;
@@ -300,6 +329,7 @@ static void on_enumerate(GObject *src, GAsyncResult *res, gpointer data)
     }
     if (!l->en || g_cancellable_is_cancelled(l->cancel)) {
         if (!g_cancellable_is_cancelled(l->cancel)) {
+            finish_load(l->v);
             g_snprintf(l->v->status, sizeof l->v->status, "%s", error->message);
             notify(l->v);
         }
@@ -448,6 +478,7 @@ static void start_search(NfView *v, const char *text)
     gtk_list_store_clear(v->store);
     attach(v);
     v->thumbs = 0;
+    finish_load(v);
     v->searching = TRUE;
     v->search_limited = FALSE;
     g_strlcpy(v->status, _("Searching…"), sizeof v->status);
@@ -474,6 +505,8 @@ static void detach(NfView *v)
 
 static void attach(NfView *v)
 {
+    if (v->detached)          /* still loading: finish_load() attaches */
+        return;
     gtk_tree_view_set_model(GTK_TREE_VIEW(v->tree), v->sort);
     gtk_icon_view_set_model(GTK_ICON_VIEW(v->icons), v->sort);
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(v->tree), C_NAME);
@@ -499,6 +532,17 @@ static void query_free_space(NfView *v)
     g_file_query_filesystem_info_async(v->dir, G_FILE_ATTRIBUTE_FILESYSTEM_FREE, G_PRIORITY_LOW, v->cancel, on_free, v);
 }
 
+static void on_sort_changed(GtkTreeSortable *sortable, NfView *v);
+
+static void finish_load(NfView *v)
+{
+    if (!v->detached)
+        return;
+    v->detached = FALSE;
+    build_models(v);
+    attach(v);
+}
+
 static void load(NfView *v)
 {
     if (v->cancel) {
@@ -509,7 +553,10 @@ static void load(NfView *v)
     v->clearing = TRUE; /* selection signals fire while the rows are going away */
     detach(v);
     gtk_list_store_clear(v->store);
-    attach(v);
+    g_signal_handlers_disconnect_by_data(v->sort, v);
+    g_clear_object(&v->sort);
+    g_clear_object(&v->filter);
+    v->detached = TRUE;   /* a live sorted view re-lays-out for every row: 50 000 files never finished */
     g_strlcpy(v->status, _("Loading…"), sizeof v->status);
     v->thumbs = 0;
     v->searching = v->search_limited = FALSE;
@@ -903,7 +950,7 @@ static void on_sort_changed(GtkTreeSortable *sortable, NfView *v)
     nf_settings_save();
 }
 
-static void add_column(NfView *v, const char *title, int text_col, int sort_col, gboolean expand)
+static GtkTreeViewColumn *add_column(NfView *v, const char *title, int text_col, int sort_col, gboolean expand)
 {
     GtkTreeViewColumn *c = gtk_tree_view_column_new();
     gtk_tree_view_column_set_title(c, title);
@@ -921,7 +968,9 @@ static void add_column(NfView *v, const char *title, int text_col, int sort_col,
     gtk_tree_view_column_set_expand(c, expand);
     gtk_tree_view_column_set_resizable(c, TRUE);
     gtk_tree_view_column_set_sort_column_id(c, sort_col);
+    g_object_set_data(G_OBJECT(c), "nf-colid", GINT_TO_POINTER(text_col));
     gtk_tree_view_append_column(GTK_TREE_VIEW(v->tree), c);
+    return c;
 }
 
 
@@ -1171,13 +1220,13 @@ static void on_selection(gpointer widget, NfView *v)
         update_status(v);
 }
 
-NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
+/* filter + sort on top of the store. load() builds them anew: a sort model that has been used re-numbers all its
+ * rows on every insert, so a 50 000-file folder took minutes to fill. */
+static void on_sort_changed(GtkTreeSortable *sortable, NfView *v);
+static gboolean visible(GtkTreeModel *m, GtkTreeIter *it, gpointer data);
+
+static void build_models(NfView *v)
 {
-    NfView *v = g_new0(NfView, 1);
-    v->changed = changed;
-    v->data = data;
-    v->store = gtk_list_store_new(N_COLS, G_TYPE_ICON, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
-                                  G_TYPE_STRING, G_TYPE_INT64, G_TYPE_INT64, G_TYPE_BOOLEAN, G_TYPE_FILE, GDK_TYPE_PIXBUF);
     v->filter = gtk_tree_model_filter_new(GTK_TREE_MODEL(v->store), NULL);
     gtk_tree_model_filter_set_visible_func(GTK_TREE_MODEL_FILTER(v->filter), visible, v, NULL);
     v->sort = gtk_tree_model_sort_new_with_model(v->filter);
@@ -1197,11 +1246,28 @@ NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
         g_signal_connect(v->sort, "sort-column-changed", G_CALLBACK(on_sort_changed), v);
     }
 
+}
+
+NfView *nf_view_new(GFile *dir, NfViewNotify changed, gpointer data)
+{
+    NfView *v = g_new0(NfView, 1);
+    v->changed = changed;
+    v->data = data;
+    v->store = gtk_list_store_new(N_COLS, G_TYPE_ICON, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING,
+                                  G_TYPE_STRING, G_TYPE_INT64, G_TYPE_INT64, G_TYPE_BOOLEAN, G_TYPE_FILE, GDK_TYPE_PIXBUF,
+                                  G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING, G_TYPE_STRING);
+    build_models(v);
+
     v->tree = gtk_tree_view_new_with_model(v->sort);
     add_column(v, _("Name"), C_NAME, C_NAME, TRUE);
     add_column(v, _("Size"), C_SIZE_TEXT, C_SIZE, FALSE);
     add_column(v, _("Type"), C_TYPE, C_TYPE, FALSE);
     add_column(v, _("Modified"), C_TIME_TEXT, C_TIME, FALSE);
+    add_column(v, _("Permissions"), C_PERM, C_PERM, FALSE);
+    add_column(v, _("Owner"), C_OWNER, C_OWNER, FALSE);
+    add_column(v, _("Group"), C_GROUP, C_GROUP, FALSE);
+    add_column(v, _("Accessed"), C_ATIME_TEXT, C_ATIME_TEXT, FALSE);
+    nf_view_set_columns(v, nf_settings()->columns);
     gtk_tree_view_set_enable_search(GTK_TREE_VIEW(v->tree), TRUE);
     gtk_tree_view_set_search_column(GTK_TREE_VIEW(v->tree), C_NAME);
     gtk_tree_view_set_rubber_banding(GTK_TREE_VIEW(v->tree), TRUE);
@@ -1275,6 +1341,7 @@ void nf_view_set_filter(NfView *v, const char *text, gboolean recursive)
     g_free(v->needle);
     v->needle = NULL;
     if (want_search) {
+        finish_load(v);
         detach(v);
         gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(v->filter));
         attach(v);
@@ -1287,6 +1354,7 @@ void nf_view_set_filter(NfView *v, const char *text, gboolean recursive)
         return;
     }
     v->needle = text && *text ? g_utf8_casefold(text, -1) : NULL;
+    if (!v->filter) { update_status(v); return; }
     detach(v);
     gtk_tree_model_filter_refilter(GTK_TREE_MODEL_FILTER(v->filter));
     attach(v);
@@ -1297,6 +1365,8 @@ void nf_view_set_filter(NfView *v, const char *text, gboolean recursive)
 void nf_view_set_sort(NfView *v, const char *key, gboolean descending)
 {
     int col = !strcmp(key, "size") ? C_SIZE : !strcmp(key, "type") ? C_TYPE : !strcmp(key, "modified") ? C_TIME : C_NAME;
+    if (!v->sort)         /* still loading: the models are built from the settings when it ends */
+        return;
     gtk_tree_sortable_set_sort_column_id(GTK_TREE_SORTABLE(v->sort), col,
                                          descending ? GTK_SORT_DESCENDING : GTK_SORT_ASCENDING);
 }
@@ -1328,6 +1398,8 @@ static gboolean nf_row_is_selected(NfView *v, GtkTreeIter *it)
 
 void nf_view_invert_selection(NfView *v)
 {
+    if (!v->sort)
+        return;
     GtkTreeIter it;
     for (gboolean ok = gtk_tree_model_get_iter_first(v->sort, &it); ok; ok = gtk_tree_model_iter_next(v->sort, &it))
         select_row(v, &it, !nf_row_is_selected(v, &it));
@@ -1336,6 +1408,8 @@ void nf_view_invert_selection(NfView *v)
 /* select (or deselect) the items whose name matches a pattern such as *.txt; returns how many matched */
 int nf_view_select_pattern(NfView *v, const char *pattern, gboolean select)
 {
+    if (!v->sort)
+        return 0;
     char *pat = g_utf8_casefold(pattern, -1);
     int n = 0;
     GtkTreeIter it;
@@ -1371,4 +1445,24 @@ void nf_view_zoom(NfView *v, int delta)
         g_object_set(v->pix_list, "stock-size", list_sizes[zoom_list], NULL);
         gtk_widget_queue_resize(v->tree);
     }
+}
+
+/* which list columns show: comma list of name,size,type,modified,perm,owner,group,accessed */
+void nf_view_set_columns(NfView *v, const char *csv)
+{
+    static const struct { int col; const char *id; } ids[] = {
+        { C_SIZE_TEXT, "size" }, { C_TYPE, "type" }, { C_TIME_TEXT, "modified" },
+        { C_PERM, "perm" }, { C_OWNER, "owner" }, { C_GROUP, "group" }, { C_ATIME_TEXT, "accessed" } };
+    char **want = g_strsplit(csv && *csv ? csv : "size,type,modified", ",", -1);
+    GList *cols = gtk_tree_view_get_columns(GTK_TREE_VIEW(v->tree));
+    for (GList *l = cols; l; l = l->next) {
+        int col = GPOINTER_TO_INT(g_object_get_data(G_OBJECT(l->data), "nf-colid"));
+        gboolean show = col == C_NAME;
+        for (guint i = 0; i < G_N_ELEMENTS(ids); i++)
+            if (ids[i].col == col)
+                show = g_strv_contains((const char *const *)want, ids[i].id);
+        gtk_tree_view_column_set_visible(l->data, show);
+    }
+    g_list_free(cols);
+    g_strfreev(want);
 }
