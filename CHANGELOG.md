@@ -1,3 +1,8 @@
+0.9.1: fixes: checksum job freed after it finishes or when Properties is closed (also while calculating); the trash is emptied item by item and the
+       .trashinfo is kept when an item could not be deleted (retried next start); rotated images keep permissions and are written through a temporary file;
+       JPEG rotation uses jpegtran -perfect and falls back to ImageMagick for sizes it cannot turn losslessly; animated GIFs keep all frames;
+       content search only opens text files up to 1 MB, checks the whole file for binary data, and stays in this folder when "Include subfolders" is off;
+       README updated.
 0.9.0: search inside the text of files (tick "Search inside files"); Rotate right/left and Flip for images (lossless for JPEG, keeps EXIF; PNG etc. via ImageMagick);
        Edit > Auto-Empty Trash… (items older than N days are removed when the program starts).
 0.8.0: custom actions and scripts in the right-click menu (~/.config/nema-files/actions/*.action, ~/.config/nema-files/scripts/), Mount disk image (.iso/.img) and

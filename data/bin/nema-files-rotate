@@ -1,22 +1,44 @@
 #!/bin/sh
-# nema-files-rotate right|left|flip FILE...   JPEG: lossless with jpegtran (keeps EXIF). PNG/WebP/GIF/BMP: ImageMagick.
+# nema-files-rotate right|left|flip FILE...
+#   JPEG: lossless with jpegtran -perfect (keeps EXIF). When the size is not a multiple of the JPEG block size jpegtran
+#         would damage the edge, so that picture is rotated with ImageMagick instead (re-encoded, still correct).
+#   PNG/GIF/BMP/WebP: ImageMagick (every frame of an animation is turned).
+# The file keeps its permissions and owner; a symbolic link is followed.
 mode="$1"; shift
 case "$mode" in right) deg=90 ;; left) deg=270 ;; flip) deg=0 ;; *) exit 1 ;; esac
 say() { notify-send "Nema Files" "$1" 2>/dev/null || echo "$1" >&2; }
+magick_do() {   # magick_do FILE  (in place)
+    tool=$(command -v mogrify) || { say "ImageMagick is not installed"; return 1; }
+    if [ "$mode" = flip ]; then "$tool" -flop +repage -- "$1"; else "$tool" -rotate "$deg" +repage -- "$1"; fi
+}
 fail=0
 for f in "$@"; do
-    tmp="$f.nf-tmp.$$"
-    lower=$(printf '%s' "$f" | tr 'A-Z' 'a-z')
-    case "$lower" in
-        *.jpg|*.jpeg)
-            command -v jpegtran >/dev/null || { say "jpegtran (libjpeg-turbo) is not installed"; exit 1; }
-            if [ "$mode" = flip ]; then jpegtran -flip horizontal -copy all -outfile "$tmp" "$f"
-            else jpegtran -rotate "$deg" -copy all -outfile "$tmp" "$f"; fi ;;
+    [ -L "$f" ] && f=$(readlink -f -- "$f")
+    [ -f "$f" ] || { fail=1; continue; }
+    dir=$(dirname -- "$f")
+    tmp=$(mktemp "$dir/.nf-rotate.XXXXXX") || { fail=1; say "Cannot write in $dir"; continue; }
+    ext=$(printf '%s' "$f" | sed 's/.*\.//' | tr 'A-Z' 'a-z')
+    ok=1
+    case "$ext" in
+        jpg|jpeg)
+            if command -v jpegtran >/dev/null; then
+                if [ "$mode" = flip ]; then jpegtran -perfect -flip horizontal -copy all -outfile "$tmp" "$f" 2>/dev/null
+                else jpegtran -perfect -rotate "$deg" -copy all -outfile "$tmp" "$f" 2>/dev/null; fi
+                ok=$?
+            fi
+            if [ "$ok" != 0 ]; then       # no jpegtran, or an edge that cannot be turned without loss
+                cp -- "$f" "$tmp" && magick_do "$tmp"; ok=$?
+            fi ;;
         *)
-            tool=$(command -v mogrify) || { say "ImageMagick is not installed"; exit 1; }
-            cp -p -- "$f" "$tmp" || { fail=1; continue; }
-            if [ "$mode" = flip ]; then "$tool" -flop -- "$tmp"; else "$tool" -rotate "$deg" -- "$tmp"; fi ;;
+            cp -- "$f" "$tmp" && magick_do "$tmp"; ok=$? ;;
     esac
-    if [ $? -eq 0 ] && [ -s "$tmp" ]; then mv -f -- "$tmp" "$f"; else rm -f -- "$tmp"; fail=1; say "Could not rotate $f"; fi
+    if [ "$ok" = 0 ] && [ -s "$tmp" ]; then
+        chmod --reference="$f" -- "$tmp" 2>/dev/null || chmod "$(stat -c %a -- "$f")" "$tmp" 2>/dev/null
+        chown --reference="$f" -- "$tmp" 2>/dev/null
+        touch -r "$f" -- "$tmp" 2>/dev/null; touch -- "$tmp"
+        mv -f -- "$tmp" "$f" || { rm -f -- "$tmp"; fail=1; }
+    else
+        rm -f -- "$tmp"; fail=1; say "Could not rotate $f"
+    fi
 done
 exit $fail

@@ -228,6 +228,7 @@ typedef struct {
     char  *md5, *sha1, *sha256;
     GtkWidget *button, *out, *cmp, *verdict;
     GCancellable *cancel;
+    gboolean      running;        /* the worker thread still owns the file/cancellable */
 } Sums;
 
 static void sums_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
@@ -268,16 +269,25 @@ static void sums_compare(Sums *s)
 
 static void on_sums_changed(GtkEditable *e, Sums *s) { (void)e; sums_compare(s); }
 
+static void sums_free(Sums *s)
+{
+    g_object_unref(s->cancel);
+    g_object_unref(s->file);
+    g_free(s->md5); g_free(s->sha1); g_free(s->sha256);
+    g_free(s);
+}
+
 static void on_sums_done(GObject *src, GAsyncResult *res, gpointer data)
 {
     (void)src;
     Sums *s = data;
-    if (g_cancellable_is_cancelled(s->cancel)) {       /* dialog closed meanwhile */
-        g_object_unref(s->cancel); g_object_unref(s->file);
-        g_free(s->md5); g_free(s->sha1); g_free(s->sha256); g_free(s);
+    s->running = FALSE;
+    gboolean ok = g_task_propagate_boolean(G_TASK(res), NULL);
+    if (g_cancellable_is_cancelled(s->cancel)) {       /* the dialog was closed meanwhile: nobody else frees it */
+        sums_free(s);
         return;
     }
-    if (g_task_propagate_boolean(G_TASK(res), NULL)) {
+    if (ok) {
         char *t = g_strdup_printf("MD5      %s\nSHA-1    %s\nSHA-256  %s", s->md5, s->sha1, s->sha256);
         gtk_label_set_text(GTK_LABEL(s->out), t);
         g_free(t);
@@ -286,7 +296,7 @@ static void on_sums_done(GObject *src, GAsyncResult *res, gpointer data)
         gtk_widget_hide(s->button);
     } else {
         gtk_label_set_text(GTK_LABEL(s->out), _("Cannot read the file."));
-        gtk_widget_set_sensitive(s->button, TRUE);
+        gtk_widget_set_sensitive(s->button, TRUE);     /* try again */
     }
 }
 
@@ -294,6 +304,7 @@ static void on_sums_clicked(GtkButton *b, Sums *s)
 {
     gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
     gtk_label_set_text(GTK_LABEL(s->out), _("Calculating…"));
+    s->running = TRUE;
     GTask *t = g_task_new(NULL, NULL, on_sums_done, s);
     g_task_set_task_data(t, s, NULL);
     g_task_run_in_thread(t, sums_thread);
@@ -303,9 +314,9 @@ static void on_sums_clicked(GtkButton *b, Sums *s)
 static void sums_destroy(GtkWidget *w, Sums *s)
 {
     (void)w;
-    g_cancellable_cancel(s->cancel);       /* freed by on_sums_done, or here if it never started */
-    if (!s->out)
-        return;
+    g_cancellable_cancel(s->cancel);
+    if (!s->running)            /* idle or finished: free now; a running job frees itself in on_sums_done */
+        sums_free(s);
 }
 
 static void add_checksums(GtkWidget *grid, int r, GFile *file)

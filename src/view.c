@@ -25,6 +25,7 @@ struct _NfView {
     gboolean      searching, search_limited;
     GtkCellRenderer *pix_list, *pix_icons;
     gboolean content;           /* search inside text files too */
+    gboolean content_flat;      /* ...but only in this folder, not below it */
     gboolean detached;          /* folder still loading: the views are not attached (see load) */
 
     GList        *saved;               /* icon view: the selection before a press, put back afterwards */
@@ -351,7 +352,7 @@ typedef struct {
     GCancellable *cancel;
     GFile        *root;
     char         *needle;          /* case-folded */
-    gboolean      hidden, last, limited, content;
+    gboolean      hidden, last, limited, content, flat;
     GList        *hits;            /* Hit*, handed over in batches */
 } Search;
 
@@ -401,7 +402,7 @@ static void search_flush(Search *s, GList **hits, gboolean last, gboolean limite
     g_idle_add(search_deliver, b);
 }
 
-#define NF_CONTENT_MAX (2 * 1024 * 1024)
+#define NF_CONTENT_MAX (1024 * 1024)        /* bigger files are not searched inside */
 
 /* does this text file contain the (case-folded) needle? binary files and big files are skipped */
 static gboolean file_contains(GFile *file, const char *needle)
@@ -411,7 +412,7 @@ static gboolean file_contains(GFile *file, const char *needle)
     if (!g_file_load_contents(file, NULL, &data, &len, NULL, NULL))
         return FALSE;
     gboolean found = FALSE;
-    if (!memchr(data, 0, len < 8192 ? len : 8192)) {
+    if (!memchr(data, 0, len)) {           /* a NUL anywhere: binary */
         char *text = g_strndup(data, len);
         char *fold = g_utf8_validate(text, -1, NULL) ? g_utf8_casefold(text, -1) : g_ascii_strdown(text, -1);
         found = strstr(fold, needle) != NULL;
@@ -447,7 +448,13 @@ static void search_thread(GTask *task, gpointer src, gpointer data, GCancellable
             char *fold = g_utf8_casefold(name, -1);
             gboolean is_file = g_file_info_get_file_type(info) == G_FILE_TYPE_REGULAR;
             gboolean match = strstr(fold, s->needle) != NULL;
-            if (!match && s->content && is_file && g_file_info_get_size(info) <= NF_CONTENT_MAX) {
+            const char *ct = g_file_info_get_content_type(info);
+            gboolean texty = ct && (g_content_type_is_a(ct, "text/plain") || g_content_type_is_a(ct, "application/json") ||
+                                    g_content_type_is_a(ct, "application/xml") || g_content_type_is_a(ct, "application/x-shellscript") ||
+                                    g_content_type_is_a(ct, "application/javascript") || g_content_type_is_a(ct, "application/x-yaml") ||
+                                    g_content_type_is_a(ct, "application/toml"));
+            if (!match && s->content && is_file && texty && g_file_info_get_size(info) > 0 &&
+                g_file_info_get_size(info) <= NF_CONTENT_MAX) {
                 GFile *cf = g_file_get_child(dir, g_file_info_get_name(info));
                 match = file_contains(cf, s->needle);
                 g_object_unref(cf);
@@ -469,7 +476,7 @@ static void search_thread(GTask *task, gpointer src, gpointer data, GCancellable
                 }
             }
             g_free(fold);
-            if (g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY) {   /* symlinks are not directories here: never followed */
+            if (!s->flat && g_file_info_get_file_type(info) == G_FILE_TYPE_DIRECTORY) {   /* symlinks are not directories here: never followed */
                 GFile *child = g_file_get_child(dir, g_file_info_get_name(info));
                 g_queue_push_tail(&todo, child);
             }
@@ -519,6 +526,7 @@ static void start_search(NfView *v, const char *text)
     s->needle = g_utf8_casefold(text, -1);
     s->hidden = v->hidden;
     s->content = v->content;
+    s->flat = v->content_flat;
     GTask *t = g_task_new(NULL, NULL, search_done, NULL);
     g_task_set_task_data(t, s, search_free);
     g_task_run_in_thread(t, search_thread);
@@ -1497,4 +1505,8 @@ void nf_view_set_columns(NfView *v, const char *csv)
     g_strfreev(want);
 }
 
-void nf_view_set_content(NfView *v, gboolean on) { v->content = on; }
+void nf_view_set_content(NfView *v, gboolean on, gboolean subfolders)
+{
+    v->content = on;
+    v->content_flat = on && !subfolders;
+}

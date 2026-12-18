@@ -3,6 +3,6 @@ Name=Flip horizontally
 Name[ar]=قلب أفقي
 Exec=nema-files-rotate flip %F
 Selection=any
-Extensions=jpg;jpeg;png;gif;bmp;webp
+Extensions=jpg;jpeg;png;gif;bmp
 Folder=no
 TryExec=nema-files-rotate

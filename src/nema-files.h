@@ -5,7 +5,7 @@
 #include <gio/gdesktopappinfo.h>
 #include <errno.h>
 
-#define NF_VERSION "0.9.0"
+#define NF_VERSION "0.9.1"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
@@ -96,7 +96,7 @@ void       nf_view_zoom(NfView *v, int delta);                                  
 void       nf_view_open_selected(NfView *v);
 void       nf_view_focus(NfView *v);
 void       nf_trash_autoclean(void);
-void       nf_view_set_content(NfView *v, gboolean on);
+void       nf_view_set_content(NfView *v, gboolean on, gboolean subfolders);
 void       nf_view_set_columns(NfView *v, const char *csv);
 /* the action a drop would do: move by default, copy while Ctrl is held (0 = nothing possible) */
 GdkDragAction nf_drag_action(GtkWidget *w, GdkDragContext *ctx);

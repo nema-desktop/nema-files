@@ -1440,9 +1440,10 @@ static void do_search(Win *w)
     if (!current(w))
         return;
     gboolean content = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->content_chk));
-    nf_view_set_content(current(w), content);
-    nf_view_set_filter(current(w), gtk_entry_get_text(GTK_ENTRY(w->search)),
-                       content || gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->subdirs)));
+    gboolean sub = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->subdirs));
+    nf_view_set_content(current(w), content, sub);
+    /* a content search is always a search thread; with "Include subfolders" off it stays in this folder */
+    nf_view_set_filter(current(w), gtk_entry_get_text(GTK_ENTRY(w->search)), content || sub);
 }
 
 static void on_search(GtkSearchEntry *e, Win *w)

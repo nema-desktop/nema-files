@@ -1,4 +1,4 @@
-# Nema Files 0.4.0
+# Nema Files 0.9.1
 
 The file manager of Nema Desktop. C + GTK3.
 
@@ -7,41 +7,56 @@ The file manager of Nema Desktop. C + GTK3.
     makepkg -si
 
 Needs: gtk3, gvfs, shared-mime-info, libarchive (bsdtar). Optional: udisks2 (USB and
-internal disks), gvfs-mtp / gvfs-gphoto2 (phones), gvfs-smb (Windows shares), poppler
-(PDF preview).
+internal disks, mounting .iso/.img), gvfs-mtp / gvfs-gphoto2 (phones), gvfs-smb (Windows shares),
+poppler (PDF preview), libjpeg-turbo (lossless JPEG rotation), imagemagick (rotate PNG/GIF/BMP),
+polkit (Open as Administrator).
 
 ## Features
 
-- tabs, list and icon view, sidebar with places, bookmarks, disks and Trash
-- search (Ctrl+F): this folder and all folders below it ("Include subfolders", up to 5000 results)
-- drag and drop between folders, tabs, windows, the sidebar and Trash
-  (move by default, hold Ctrl to copy)
-- copy and paste works with other file managers (GNOME, KDE, plain text with paths or URIs)
-- progress with speed and time left; name conflicts: Skip / Keep both / Replace (Merge for folders)
-- Undo (Ctrl+Z) and Redo (Ctrl+Y or Ctrl+Shift+Z): copy, move, trash, restore, rename, create,
-  compress/extract. A replaced file goes to the trash first, so undo brings it back. A step that
-  fails or is cancelled stays in the list.
-- preview pane (F3): text, images, first page of a PDF
-- thumbnails in the icon view
-- compress (zip, tar.gz, tar.xz, 7z) and extract here, from the context menu
-- rename many items at once (select several, F2): find/replace or a number sequence, live preview, one undo step
-- Properties: details, folder size, free space, permissions, owner and group (owner: root only),
-  "apply to enclosed items" for folders
-- context menu: open, open in new tab / window, open with, terminal in the folder, cut, copy,
-  paste into folder, rename, make link, copy path, compress, extract, add to bookmarks, trash
-- menu: recent places, Network, Connect to server (smb://, sftp://, ftp://, dav://), bookmarks,
-  show/hide Desktop and Trash in the sidebar
-- unmounted disks and shares are mounted when you open them; the status bar shows free space
-- remembers window, sidebar, view, preview, sort, recent places (~/.config/nema-files/settings.ini)
+**Window**
+- Nemo-style menu bar (File, Edit, View, Go, Bookmarks, Help) with the same commands; hide it with Ctrl+M
+  (also: toolbar, sidebar, status bar from the View menu)
+- breadcrumb path bar: click any folder of the path; Ctrl+L (or the pencil) types a path
+- tabs, and a split view (F3) with a second folder: copy / move to the other pane with Shift+F5 / Shift+F6
+- list view with choosable columns (size, type, modified, permissions, owner, group, access date: View > Visible Columns),
+  icon view, zoom, sort by name / size / type / date, reverse
+- sidebar with places, bookmarks, disks and Trash; Bookmarks menu (add, edit, the saved list)
 - Arabic interface, right to left (follows the system language)
+- remembers window, sidebar, view, columns, sort, recent places (~/.config/nema-files/settings.ini)
+
+**Files**
+- drag and drop between folders, tabs, windows, the sidebar and Trash (move by default, hold Ctrl to copy);
+  copy and paste works with other file managers
+- Copy to… / Move to… (folder picker), Duplicate, Make link, Paste into folder, Open as Administrator (pkexec)
+- progress with speed and time left; name conflicts: Skip / Keep both / Replace (Merge for folders)
+- Undo (Ctrl+Z) and Redo (Ctrl+Y): copy, move, trash, restore, rename, create, compress/extract. A replaced file goes
+  to the trash first. A step that fails or is cancelled stays in the list.
+- rename many items at once (F2): find/replace or a number sequence, live preview, one undo step
+- compress (zip, tar.gz, tar.xz, 7z) and extract here
+- File > New Document: the files of ~/Templates
+- select all / invert / select or deselect items matching a pattern
+- Properties: details, folder size, free space, permissions, owner and group, "apply to enclosed items",
+  checksums (MD5, SHA-1, SHA-256) with a paste-and-compare box
+- Image tools: Rotate right / left, Flip (lossless for JPEG with jpegtran, EXIF kept; permissions kept)
+- Trash: Edit > Auto-Empty Trash… removes items older than N days when the program starts (home trash)
+
+**Search** (Ctrl+F)
+- by name in this folder, or in all folders below it ("Include subfolders", up to 5000 results)
+- "Search inside files": text files up to 1 MB (plain text, source, JSON, XML, YAML...). Binary files are skipped.
+  With "Include subfolders" off it only looks in this folder.
+
+**Extend it**
+- Actions and scripts in the right-click menu: see "Actions and scripts" below
+- preview pane (Shift+F3): text, images, first page of a PDF; thumbnails in the icon view
+- recent places, Network, Connect to server (smb://, sftp://, ftp://, dav://); unmounted disks and shares are mounted when opened
 - desktop icons: `nema-files --desktop` shows ~/Desktop as icons (see below)
-- undoing a move of a folder across disks puts the whole folder back, empty subfolders and their permissions included
 
 ## Shortcuts
 
 Ctrl+T new tab, Ctrl+W close, Ctrl+N window, Ctrl+L location, Ctrl+F search,
 Ctrl+H hidden files, Ctrl+C/X/V, Ctrl+Z undo, Ctrl+Y redo, F2 rename, Delete trash,
-Shift+Delete delete, Ctrl+Shift+N new folder, F3 preview, F4 terminal, F5 reload,
+Shift+Delete delete, Ctrl+Shift+N new folder, F3 split view, Shift+F3 preview, Shift+F5 / Shift+F6 copy / move to the other pane,
+Ctrl+M menu bar, F4 terminal, F5 reload,
 Ctrl+D bookmark, Ctrl+K connect to server, Alt+Enter properties, Alt+Left/Right/Up navigation.
 
 Change them in ~/.config/nema-files/shortcuts.ini (menu: Keyboard shortcuts…). Restart after editing.

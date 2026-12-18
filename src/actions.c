@@ -212,8 +212,10 @@ int nf_actions_append(GtkWidget *menu, GtkWindow *win, GList *sel, GFile *dir)
     return count;
 }
 
-static void trash_delete_tree(GFile *f)
+/* TRUE when everything under f (and f) is gone */
+static gboolean trash_delete_tree(GFile *f)
 {
+    gboolean ok = TRUE;
     if (g_file_query_file_type(f, G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL) == G_FILE_TYPE_DIRECTORY) {
         GFileEnumerator *en = g_file_enumerate_children(f, "standard::name", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
         while (en) {
@@ -221,11 +223,20 @@ static void trash_delete_tree(GFile *f)
             GFile *child = NULL;
             if (!g_file_enumerator_iterate(en, &info, &child, NULL, NULL) || !info)
                 break;
-            trash_delete_tree(child);
+            if (!trash_delete_tree(child))
+                ok = FALSE;
         }
         g_clear_object(&en);
     }
-    g_file_delete(f, NULL, NULL);
+    if (!ok)
+        return FALSE;
+    GError *err = NULL;
+    if (!g_file_delete(f, NULL, &err)) {
+        gboolean gone = g_error_matches(err, G_IO_ERROR, G_IO_ERROR_NOT_FOUND);
+        g_error_free(err);
+        return gone;
+    }
+    return TRUE;
 }
 
 /* ---- empty the trash by itself: items that have been in it for more than N days (Settings: Edit > Auto-Empty Trash) ---- */
@@ -253,9 +264,9 @@ static void autoclean_thread(GTask *task, gpointer src, gpointer data, GCancella
             char *name = g_strndup(n, strlen(n) - strlen(".trashinfo"));
             char *path = g_build_filename(base, "files", name, NULL);
             GFile *f = g_file_new_for_path(path);
-            trash_delete_tree(f);
+            if (trash_delete_tree(f))        /* the .trashinfo goes only after the item itself: a failure is retried next time */
+                g_unlink(info);
             g_object_unref(f);
-            g_unlink(info);
             g_free(name); g_free(path);
         }
         if (when) g_date_time_unref(when);
