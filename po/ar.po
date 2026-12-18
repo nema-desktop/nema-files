@@ -1097,3 +1097,57 @@ msgstr "يجب تثبيت nema-files داخل PATH."
 
 msgid "pkexec (polkit) is not installed."
 msgstr "pkexec (polkit) غير مثبت."
+
+msgid "(put files into the Templates folder)"
+msgstr "(ضع ملفات في مجلد القوالب Templates)"
+
+msgid "Calculate MD5 / SHA-1 / SHA-256"
+msgstr "حساب MD5 / SHA-1 / SHA-256"
+
+msgid "Move to…"
+msgstr "نقل إلى…"
+
+msgid "Open Scripts Folder"
+msgstr "فتح مجلد السكربتات"
+
+msgid "Scripts"
+msgstr "سكربتات"
+
+msgid "Cannot run the action"
+msgstr "تعذر تشغيل الإجراء"
+
+msgid "Copy to…"
+msgstr "نسخ إلى…"
+
+msgid "Cannot create the document"
+msgstr "تعذر إنشاء المستند"
+
+msgid "Paste a checksum to compare"
+msgstr "الصق بصمة للمقارنة"
+
+msgid "Checksums"
+msgstr "بصمات الملف"
+
+msgid "Open Actions Folder"
+msgstr "فتح مجلد الإجراءات"
+
+msgid "✔ matches"
+msgstr "✔ مطابقة"
+
+msgid "✘ does not match"
+msgstr "✘ غير مطابقة"
+
+msgid "Cannot read the file."
+msgstr "تعذرت قراءة الملف."
+
+msgid "New Document"
+msgstr "مستند جديد"
+
+msgid "Auto-Empty Trash…"
+msgstr "إفراغ المهملات تلقائياً…"
+
+msgid "Search inside files"
+msgstr "بحث داخل الملفات"
+
+msgid "Empty the trash by itself after how many days? (0 = never)"
+msgstr "إفراغ المهملات تلقائياً بعد كم يوماً؟ (0 = أبداً)"

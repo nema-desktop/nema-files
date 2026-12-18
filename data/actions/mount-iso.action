@@ -1,0 +1,8 @@
+[Action]
+Name=Mount disk image
+Name[ar]=تركيب صورة قرص
+Exec=nema-files-mount-iso %f
+Selection=one
+Extensions=iso;img
+Folder=no
+TryExec=nema-files-mount-iso

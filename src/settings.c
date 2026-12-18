@@ -62,6 +62,7 @@ void nf_settings_load(void)
         s->wallpaper = g_key_file_get_string(kf, "desktop", "wallpaper", NULL);
         g_strfreev(s->recent);
         s->recent = g_key_file_get_string_list(kf, "history", "recent", NULL, NULL);
+        s->trash_days = get_int(kf, "trash", "auto-empty-days", 0, 0, 3650);
         g_free(s->columns);
         s->columns = g_key_file_get_string(kf, "view", "columns", NULL);
         char *sort = g_key_file_get_string(kf, "view", "sort", NULL);
@@ -95,6 +96,7 @@ gboolean nf_settings_save(void)
     g_key_file_set_boolean(kf, "view", "hide-statusbar", s->hide_statusbar);
     g_key_file_set_boolean(kf, "view", "hide-sidebar", s->hide_sidebar);
     g_key_file_set_boolean(kf, "view", "hide-toolbar", s->hide_toolbar);
+    g_key_file_set_integer(kf, "trash", "auto-empty-days", s->trash_days);
     g_key_file_set_string(kf, "view", "columns", s->columns ? s->columns : "size,type,modified");
     g_key_file_set_boolean(kf, "sidebar", "hide-desktop", s->sb_hide_desktop);
     g_key_file_set_boolean(kf, "sidebar", "hide-trash", s->sb_hide_trash);

@@ -83,3 +83,22 @@ udisks, which could not run in the development sandbox. Please try them and repo
 - other languages (add po/<lang>.po and the name to LANGS in the Makefile)
 
 - desktop: one desktop per monitor
+
+## Actions and scripts (0.8.0)
+
+Right-click menu entries you can add without programming:
+
+* **Actions**: a file `~/.config/nema-files/actions/NAME.action`:
+
+      [Action]
+      Name=Edit with Kate
+      Name[ar]=تحرير بـ Kate
+      Exec=kate %F          # %f first file, %F all files, %d this folder
+      Selection=any         # one | many | any | none
+      Extensions=txt;md     # optional
+      Folder=no             # optional: yes = folders only, no = files only
+      TryExec=kate          # optional: hidden when the program is missing
+
+  Ready-made ones live in `/usr/share/nema-files/actions` (Mount disk image, Hel Compress); a file with the same name in your folder wins.
+* **Scripts**: any executable file in `~/.config/nema-files/scripts/` shows under *Scripts* and receives the selected files as arguments
+  (the folder is also in `$NEMA_FILES_DIR`).

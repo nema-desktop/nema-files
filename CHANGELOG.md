@@ -1,3 +1,8 @@
+0.9.0: search inside the text of files (tick "Search inside files"); Rotate right/left and Flip for images (lossless for JPEG, keeps EXIF; PNG etc. via ImageMagick);
+       Edit > Auto-Empty Trash… (items older than N days are removed when the program starts).
+0.8.0: custom actions and scripts in the right-click menu (~/.config/nema-files/actions/*.action, ~/.config/nema-files/scripts/), Mount disk image (.iso/.img) and
+       Hel Compress entries when installed; Copy to… / Move to… (folder picker); File > New Document from ~/Templates; file checksums
+       (MD5, SHA-1, SHA-256) with a paste-and-compare box in Properties.
 0.7.0: breadcrumb path bar (click any folder of the path; Ctrl+L or the pencil to type); split view (F3) with copy/move to the other pane (Shift+F5 / Shift+F6);
        choose list columns (permissions, owner, group, access date) from View > Visible Columns; File > Open as Administrator (pkexec);
        big folders: 60 000 files now load in seconds (before they never finished); Arabic text for the new menus.

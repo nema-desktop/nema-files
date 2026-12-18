@@ -5,13 +5,14 @@
 #include <gio/gdesktopappinfo.h>
 #include <errno.h>
 
-#define NF_VERSION "0.7.0"
+#define NF_VERSION "0.9.0"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
     int      width, height, sidebar;
     gboolean maximized, hidden, icons, sort_desc, search_sub, preview, sb_hide_desktop, sb_hide_trash;
     char *columns;
+    int  trash_days;               /* 0 = never empty the trash by itself */
     gboolean hide_menubar, hide_statusbar, hide_sidebar, hide_toolbar;   /* View menu */
     char    *sort;                 /* name, size, type or modified */
     char    *wallpaper;            /* desktop picture, used when the screen has no compositor */
@@ -51,6 +52,9 @@ void nf_clipboard_paste(GtkWindow *parent, GFile *dest);
 
 /* ---- properties dialog (props.c) ---- */
 void nf_properties(GtkWindow *parent, GFile *file);
+int  nf_actions_append(GtkWidget *menu, GtkWindow *win, GList *sel, GFile *dir);
+char *nf_actions_dir(void);
+char *nf_scripts_dir(void);
 
 /* ---- archives (archive.c) ---- */
 gboolean nf_archive_is_archive(const char *content_type, const char *name);
@@ -91,6 +95,8 @@ void       nf_view_set_sort(NfView *v, const char *key, gboolean descending);   
 void       nf_view_zoom(NfView *v, int delta);                                         /* +1 bigger, -1 smaller, 0 normal */
 void       nf_view_open_selected(NfView *v);
 void       nf_view_focus(NfView *v);
+void       nf_trash_autoclean(void);
+void       nf_view_set_content(NfView *v, gboolean on);
 void       nf_view_set_columns(NfView *v, const char *csv);
 /* the action a drop would do: move by default, copy while Ctrl is held (0 = nothing possible) */
 GdkDragAction nf_drag_action(GtkWidget *w, GdkDragContext *ctx);

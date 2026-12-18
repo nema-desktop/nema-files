@@ -221,6 +221,133 @@ static void on_response(GtkDialog *d, int response, Props *p)
     props_free(p);
 }
 
+
+/* ---- checksums: MD5, SHA-1 and SHA-256 in one pass over the file, in a worker thread; paste a known value to compare ---- */
+typedef struct {
+    GFile *file;
+    char  *md5, *sha1, *sha256;
+    GtkWidget *button, *out, *cmp, *verdict;
+    GCancellable *cancel;
+} Sums;
+
+static void sums_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
+{
+    (void)src; (void)c;
+    Sums *s = data;
+    GFileInputStream *in = g_file_read(s->file, s->cancel, NULL);
+    if (!in) { g_task_return_boolean(task, FALSE); return; }
+    GChecksum *a = g_checksum_new(G_CHECKSUM_MD5), *b = g_checksum_new(G_CHECKSUM_SHA1), *d = g_checksum_new(G_CHECKSUM_SHA256);
+    guchar buf[65536];
+    gssize n;
+    while ((n = g_input_stream_read(G_INPUT_STREAM(in), buf, sizeof buf, s->cancel, NULL)) > 0) {
+        g_checksum_update(a, buf, n);
+        g_checksum_update(b, buf, n);
+        g_checksum_update(d, buf, n);
+    }
+    gboolean ok = n == 0;
+    if (ok) {
+        s->md5 = g_strdup(g_checksum_get_string(a));
+        s->sha1 = g_strdup(g_checksum_get_string(b));
+        s->sha256 = g_strdup(g_checksum_get_string(d));
+    }
+    g_checksum_free(a); g_checksum_free(b); g_checksum_free(d);
+    g_object_unref(in);
+    g_task_return_boolean(task, ok);
+}
+
+static void sums_compare(Sums *s)
+{
+    if (!s->sha256)
+        return;
+    const char *want = gtk_entry_get_text(GTK_ENTRY(s->cmp));
+    char *w = g_ascii_strdown(g_strstrip(g_strdup(want)), -1);
+    gboolean ok = !strcmp(w, s->md5) || !strcmp(w, s->sha1) || !strcmp(w, s->sha256);
+    gtk_label_set_text(GTK_LABEL(s->verdict), !*w ? "" : ok ? _("✔ matches") : _("✘ does not match"));
+    g_free(w);
+}
+
+static void on_sums_changed(GtkEditable *e, Sums *s) { (void)e; sums_compare(s); }
+
+static void on_sums_done(GObject *src, GAsyncResult *res, gpointer data)
+{
+    (void)src;
+    Sums *s = data;
+    if (g_cancellable_is_cancelled(s->cancel)) {       /* dialog closed meanwhile */
+        g_object_unref(s->cancel); g_object_unref(s->file);
+        g_free(s->md5); g_free(s->sha1); g_free(s->sha256); g_free(s);
+        return;
+    }
+    if (g_task_propagate_boolean(G_TASK(res), NULL)) {
+        char *t = g_strdup_printf("MD5      %s\nSHA-1    %s\nSHA-256  %s", s->md5, s->sha1, s->sha256);
+        gtk_label_set_text(GTK_LABEL(s->out), t);
+        g_free(t);
+        gtk_widget_show(s->cmp);
+        gtk_widget_show(s->verdict);
+        gtk_widget_hide(s->button);
+    } else {
+        gtk_label_set_text(GTK_LABEL(s->out), _("Cannot read the file."));
+        gtk_widget_set_sensitive(s->button, TRUE);
+    }
+}
+
+static void on_sums_clicked(GtkButton *b, Sums *s)
+{
+    gtk_widget_set_sensitive(GTK_WIDGET(b), FALSE);
+    gtk_label_set_text(GTK_LABEL(s->out), _("Calculating…"));
+    GTask *t = g_task_new(NULL, NULL, on_sums_done, s);
+    g_task_set_task_data(t, s, NULL);
+    g_task_run_in_thread(t, sums_thread);
+    g_object_unref(t);
+}
+
+static void sums_destroy(GtkWidget *w, Sums *s)
+{
+    (void)w;
+    g_cancellable_cancel(s->cancel);       /* freed by on_sums_done, or here if it never started */
+    if (!s->out)
+        return;
+}
+
+static void add_checksums(GtkWidget *grid, int r, GFile *file)
+{
+    Sums *s = g_new0(Sums, 1);
+    s->file = g_object_ref(file);
+    s->cancel = g_cancellable_new();
+    GtkWidget *k = gtk_label_new(_("Checksums"));
+    gtk_label_set_xalign(GTK_LABEL(k), 0);
+    gtk_widget_set_valign(k, GTK_ALIGN_START);
+    gtk_style_context_add_class(gtk_widget_get_style_context(k), "dim-label");
+    GtkWidget *box = gtk_box_new(GTK_ORIENTATION_VERTICAL, 4);
+    s->button = gtk_button_new_with_label(_("Calculate MD5 / SHA-1 / SHA-256"));
+    gtk_widget_set_halign(s->button, GTK_ALIGN_START);
+    s->out = gtk_label_new("");
+    gtk_label_set_xalign(GTK_LABEL(s->out), 0);
+    gtk_label_set_selectable(GTK_LABEL(s->out), TRUE);
+    PangoAttrList *at = pango_attr_list_new();
+    pango_attr_list_insert(at, pango_attr_family_new("monospace"));
+    pango_attr_list_insert(at, pango_attr_scale_new(0.85));
+    gtk_label_set_attributes(GTK_LABEL(s->out), at);
+    pango_attr_list_unref(at);
+    s->cmp = gtk_entry_new();
+    gtk_entry_set_placeholder_text(GTK_ENTRY(s->cmp), _("Paste a checksum to compare"));
+    s->verdict = gtk_label_new("");
+    gtk_label_set_xalign(GTK_LABEL(s->verdict), 0);
+    gtk_box_pack_start(GTK_BOX(box), s->button, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), s->out, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), s->cmp, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(box), s->verdict, FALSE, FALSE, 0);
+    gtk_grid_attach(GTK_GRID(grid), k, 0, r, 1, 1);
+    gtk_grid_attach(GTK_GRID(grid), box, 1, r, 1, 1);
+    gtk_widget_show_all(box);
+    gtk_widget_set_no_show_all(s->cmp, TRUE);
+    gtk_widget_set_no_show_all(s->verdict, TRUE);
+    gtk_widget_hide(s->cmp);
+    gtk_widget_hide(s->verdict);
+    g_signal_connect(s->button, "clicked", G_CALLBACK(on_sums_clicked), s);
+    g_signal_connect(s->cmp, "changed", G_CALLBACK(on_sums_changed), s);
+    g_signal_connect(box, "destroy", G_CALLBACK(sums_destroy), s);
+}
+
 void nf_properties(GtkWindow *parent, GFile *file)
 {
     GFileInfo *i = g_file_query_info(file,
@@ -278,6 +405,8 @@ void nf_properties(GtkWindow *parent, GFile *file)
     row(grid, r++, _("Location"), where, NULL);
     row(grid, r++, _("Modified"), times[0], NULL);
     row(grid, r++, _("Accessed"), times[1], NULL);
+    if (!is_dir && g_file_info_get_file_type(i) == G_FILE_TYPE_REGULAR)
+        add_checksums(grid, r++, file);
     if (p->editable) {
         const char *uname = user ? user : "";
         const char *gname = group ? group : "";

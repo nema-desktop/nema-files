@@ -24,6 +24,7 @@ struct _NfView {
     GHashTable   *reselect;
     gboolean      searching, search_limited;
     GtkCellRenderer *pix_list, *pix_icons;
+    gboolean content;           /* search inside text files too */
     gboolean detached;          /* folder still loading: the views are not attached (see load) */
 
     GList        *saved;               /* icon view: the selection before a press, put back afterwards */
@@ -350,7 +351,7 @@ typedef struct {
     GCancellable *cancel;
     GFile        *root;
     char         *needle;          /* case-folded */
-    gboolean      hidden, last, limited;
+    gboolean      hidden, last, limited, content;
     GList        *hits;            /* Hit*, handed over in batches */
 } Search;
 
@@ -400,6 +401,27 @@ static void search_flush(Search *s, GList **hits, gboolean last, gboolean limite
     g_idle_add(search_deliver, b);
 }
 
+#define NF_CONTENT_MAX (2 * 1024 * 1024)
+
+/* does this text file contain the (case-folded) needle? binary files and big files are skipped */
+static gboolean file_contains(GFile *file, const char *needle)
+{
+    char *data = NULL;
+    gsize len = 0;
+    if (!g_file_load_contents(file, NULL, &data, &len, NULL, NULL))
+        return FALSE;
+    gboolean found = FALSE;
+    if (!memchr(data, 0, len < 8192 ? len : 8192)) {
+        char *text = g_strndup(data, len);
+        char *fold = g_utf8_validate(text, -1, NULL) ? g_utf8_casefold(text, -1) : g_ascii_strdown(text, -1);
+        found = strstr(fold, needle) != NULL;
+        g_free(fold);
+        g_free(text);
+    }
+    g_free(data);
+    return found;
+}
+
 static void search_thread(GTask *task, gpointer src, gpointer data, GCancellable *c)
 {
     (void)src; (void)c;
@@ -423,7 +445,14 @@ static void search_thread(GTask *task, gpointer src, gpointer data, GCancellable
                 continue;
             const char *name = g_file_info_get_display_name(info);
             char *fold = g_utf8_casefold(name, -1);
-            if (strstr(fold, s->needle)) {
+            gboolean is_file = g_file_info_get_file_type(info) == G_FILE_TYPE_REGULAR;
+            gboolean match = strstr(fold, s->needle) != NULL;
+            if (!match && s->content && is_file && g_file_info_get_size(info) <= NF_CONTENT_MAX) {
+                GFile *cf = g_file_get_child(dir, g_file_info_get_name(info));
+                match = file_contains(cf, s->needle);
+                g_object_unref(cf);
+            }
+            if (match) {
                 char *rel_dir = g_file_get_relative_path(s->root, dir);
                 char *rel = rel_dir && *rel_dir ? g_strconcat(rel_dir, "/", name, NULL) : g_strdup(name);
                 Hit *h = g_new0(Hit, 1);
@@ -489,6 +518,7 @@ static void start_search(NfView *v, const char *text)
     s->root = g_object_ref(v->dir);
     s->needle = g_utf8_casefold(text, -1);
     s->hidden = v->hidden;
+    s->content = v->content;
     GTask *t = g_task_new(NULL, NULL, search_done, NULL);
     g_task_set_task_data(t, s, search_free);
     g_task_run_in_thread(t, search_thread);
@@ -1466,3 +1496,5 @@ void nf_view_set_columns(NfView *v, const char *csv)
     g_list_free(cols);
     g_strfreev(want);
 }
+
+void nf_view_set_content(NfView *v, gboolean on) { v->content = on; }

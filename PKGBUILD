@@ -7,7 +7,7 @@
 # E-mail            : helwanlinux@gmail.com
 
 pkgname=nema-files
-pkgver=0.7.0
+pkgver=0.9.0
 pkgrel=1
 pkgdesc="Nema Files: the file manager of Nema Desktop"
 arch=('x86_64')
@@ -15,7 +15,7 @@ url="https://github.com/nema-desktop/nema-files"
 license=('GPL3')
 depends=('gtk3' 'gvfs' 'shared-mime-info' 'libarchive')
 makedepends=('gcc' 'make' 'pkgconf' 'gettext')
-optdepends=('udisks2: USB and internal disks' 'gvfs-mtp: phones (Android)' 'gvfs-gphoto2: cameras and iPhones' 'gvfs-smb: Windows shares' 'poppler: PDF preview' 'zip: compress to zip if libarchive is missing')
+optdepends=('libjpeg-turbo: lossless JPEG rotation' 'imagemagick: rotate PNG and other images' 'udisks2: USB and internal disks' 'gvfs-mtp: phones (Android)' 'gvfs-gphoto2: cameras and iPhones' 'gvfs-smb: Windows shares' 'poppler: PDF preview' 'zip: compress to zip if libarchive is missing')
 
 # Local project: built from the directory that holds this PKGBUILD.
 build() {

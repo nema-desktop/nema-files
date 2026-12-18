@@ -1,0 +1,22 @@
+#!/bin/sh
+# nema-files-rotate right|left|flip FILE...   JPEG: lossless with jpegtran (keeps EXIF). PNG/WebP/GIF/BMP: ImageMagick.
+mode="$1"; shift
+case "$mode" in right) deg=90 ;; left) deg=270 ;; flip) deg=0 ;; *) exit 1 ;; esac
+say() { notify-send "Nema Files" "$1" 2>/dev/null || echo "$1" >&2; }
+fail=0
+for f in "$@"; do
+    tmp="$f.nf-tmp.$$"
+    lower=$(printf '%s' "$f" | tr 'A-Z' 'a-z')
+    case "$lower" in
+        *.jpg|*.jpeg)
+            command -v jpegtran >/dev/null || { say "jpegtran (libjpeg-turbo) is not installed"; exit 1; }
+            if [ "$mode" = flip ]; then jpegtran -flip horizontal -copy all -outfile "$tmp" "$f"
+            else jpegtran -rotate "$deg" -copy all -outfile "$tmp" "$f"; fi ;;
+        *)
+            tool=$(command -v mogrify) || { say "ImageMagick is not installed"; exit 1; }
+            cp -p -- "$f" "$tmp" || { fail=1; continue; }
+            if [ "$mode" = flip ]; then "$tool" -flop -- "$tmp"; else "$tool" -rotate "$deg" -- "$tmp"; fi ;;
+    esac
+    if [ $? -eq 0 ] && [ -s "$tmp" ]; then mv -f -- "$tmp" "$f"; else rm -f -- "$tmp"; fail=1; say "Could not rotate $f"; fi
+done
+exit $fail

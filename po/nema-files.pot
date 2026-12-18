@@ -1059,3 +1059,60 @@ msgstr ""
 
 msgid "pkexec (polkit) is not installed."
 msgstr ""
+
+msgid "(put files into the Templates folder)"
+msgstr ""
+
+msgid "Calculate MD5 / SHA-1 / SHA-256"
+msgstr ""
+
+msgid "Enter an address such as smb://server/share, sftp://host or ftp://host."
+msgstr ""
+
+msgid "Move to…"
+msgstr ""
+
+msgid "Open Scripts Folder"
+msgstr ""
+
+msgid "Scripts"
+msgstr ""
+
+msgid "Cannot run the action"
+msgstr ""
+
+msgid "Copy to…"
+msgstr ""
+
+msgid "Cannot create the document"
+msgstr ""
+
+msgid "Paste a checksum to compare"
+msgstr ""
+
+msgid "Checksums"
+msgstr ""
+
+msgid "Open Actions Folder"
+msgstr ""
+
+msgid "✔ matches"
+msgstr ""
+
+msgid "✘ does not match"
+msgstr ""
+
+msgid "Cannot read the file."
+msgstr ""
+
+msgid "New Document"
+msgstr ""
+
+msgid "Auto-Empty Trash…"
+msgstr ""
+
+msgid "Search inside files"
+msgstr ""
+
+msgid "Empty the trash by itself after how many days? (0 = never)"
+msgstr ""

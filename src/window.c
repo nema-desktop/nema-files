@@ -6,7 +6,7 @@ typedef struct {
     GtkWidget *preview, *ppaned;
     GtkWidget *crumb_stack, *crumb_box, *crumb_scroll, *split_paned, *split_box;
     NfView    *split_view;
-    GtkWidget *mb_sbdesktop, *mb_sbtrash;
+    GtkWidget *mb_sbdesktop, *mb_sbtrash, *doc_item, *content_chk;
     gboolean   split_active;
     guint      preview_timer;
     GtkWidget *recent_item, *sbdesktop_item, *sbtrash_item;
@@ -791,6 +791,117 @@ static void open_as_root(Win *w)
     g_free(pk); g_free(self); g_free(path);
 }
 
+static gint tmpl_cmp(gconstpointer a, gconstpointer b)
+{
+    return g_ascii_strcasecmp(*(char *const *)a, *(char *const *)b);
+}
+
+/* Copy To / Move To: pick a folder, then the normal copy/move with its progress and undo */
+static void to_folder(Win *w, NfOpKind kind)
+{
+    NfView *v = current(w);
+    GList *sel = v ? nf_view_selected(v) : NULL;
+    if (!sel)
+        return;
+    GtkWidget *d = gtk_file_chooser_dialog_new(kind == NF_COPY ? _("Copy to…") : _("Move to…"), GTK_WINDOW(w->window),
+                       GTK_FILE_CHOOSER_ACTION_SELECT_FOLDER, _("_Cancel"), GTK_RESPONSE_CANCEL,
+                       _("_OK"), GTK_RESPONSE_OK, NULL);
+    gtk_file_chooser_set_current_folder_file(GTK_FILE_CHOOSER(d), nf_view_dir(v), NULL);
+    if (gtk_dialog_run(GTK_DIALOG(d)) == GTK_RESPONSE_OK) {
+        GFile *dest = gtk_file_chooser_get_file(GTK_FILE_CHOOSER(d));
+        if (dest) {
+            nf_ops_start(GTK_WINDOW(w->window), kind, sel, dest);
+            g_object_unref(dest);
+        }
+    }
+    gtk_widget_destroy(d);
+    g_list_free_full(sel, g_object_unref);
+}
+
+/* New Document: the files of ~/Templates, copied under a free name */
+static void new_from_template(Win *w, const char *path)
+{
+    NfView *v = current(w);
+    if (!v || g_file_has_uri_scheme(nf_view_dir(v), "trash"))
+        return;
+    GFile *src = g_file_new_for_path(path);
+    char *base = g_file_get_basename(src);
+    char *stem = g_strdup(base), *ext = g_strdup("");
+    char *dot = strrchr(base, '.');
+    if (dot && dot != base) {
+        g_free(stem); g_free(ext);
+        stem = g_strndup(base, dot - base);
+        ext = g_strdup(dot);
+    }
+    GFile *dest = NULL;
+    for (int i = 0; i < 1000; i++) {
+        char *name = i ? g_strdup_printf("%s (%d)%s", stem, i, ext) : g_strdup(base);
+        g_clear_object(&dest);
+        dest = g_file_get_child(nf_view_dir(v), name);
+        g_free(name);
+        if (!g_file_query_exists(dest, NULL))
+            break;
+    }
+    GError *err = NULL;
+    if (!g_file_copy(src, dest, G_FILE_COPY_NONE, NULL, NULL, NULL, &err)) {
+        nf_error(GTK_WINDOW(w->window), _("Cannot create the document"), err->message);
+        g_error_free(err);
+    }
+    g_object_unref(src);
+    g_object_unref(dest);
+    g_free(base); g_free(stem); g_free(ext);
+}
+
+static void on_template(GtkMenuItem *item, Win *w)
+{
+    new_from_template(w, g_object_get_data(G_OBJECT(item), "path"));
+}
+
+static void fill_templates(Win *w, GtkWidget *top)
+{
+    GtkWidget *sub = gtk_menu_new();
+    const char *dir = g_get_user_special_dir(G_USER_DIRECTORY_TEMPLATES);
+    GDir *d = dir ? g_dir_open(dir, 0, NULL) : NULL;
+    int n = 0;
+    GPtrArray *names = g_ptr_array_new_with_free_func(g_free);
+    for (const char *name; d && (name = g_dir_read_name(d));)
+        if (name[0] != '.')
+            g_ptr_array_add(names, g_strdup(name));
+    if (d)
+        g_dir_close(d);
+    g_ptr_array_sort(names, tmpl_cmp);
+    for (guint i = 0; i < names->len; i++) {
+        char *path = g_build_filename(dir, g_ptr_array_index(names, i), NULL);
+        if (!g_file_test(path, G_FILE_TEST_IS_DIR)) {
+            GtkWidget *it = gtk_menu_item_new_with_label(g_ptr_array_index(names, i));
+            g_object_set_data_full(G_OBJECT(it), "path", path, g_free);
+            g_signal_connect(it, "activate", G_CALLBACK(on_template), w);
+            gtk_menu_shell_append(GTK_MENU_SHELL(sub), it);
+            n++;
+        } else {
+            g_free(path);
+        }
+    }
+    g_ptr_array_free(names, TRUE);
+    if (!n) {
+        GtkWidget *it = gtk_menu_item_new_with_label(_("(put files into the Templates folder)"));
+        gtk_widget_set_sensitive(it, FALSE);
+        gtk_menu_shell_append(GTK_MENU_SHELL(sub), it);
+    }
+    gtk_widget_show_all(sub);
+    gtk_menu_item_set_submenu(GTK_MENU_ITEM(top), sub);
+}
+
+static void open_folder_in_view(Win *w, char *path)
+{
+    g_mkdir_with_parents(path, 0700);
+    GFile *f = g_file_new_for_path(path);
+    if (current(w))
+        nf_view_go(current(w), f);
+    g_object_unref(f);
+    g_free(path);
+}
+
 static void run(Win *w, const char *cmd)
 {
     NfView *v = current(w);
@@ -867,6 +978,21 @@ static void run(Win *w, const char *cmd)
         if (w->split_view)
             nf_view_set_columns(w->split_view, cfg->columns);
         nf_settings_save();
+    }
+    else if (!strcmp(cmd, "copyto"))    to_folder(w, NF_COPY);
+    else if (!strcmp(cmd, "moveto"))    to_folder(w, NF_MOVE);
+    else if (!strcmp(cmd, "actionsdir")) open_folder_in_view(w, nf_actions_dir());
+    else if (!strcmp(cmd, "scriptsdir")) open_folder_in_view(w, nf_scripts_dir());
+    else if (!strcmp(cmd, "autotrash")) {
+        char cur[16];
+        g_snprintf(cur, sizeof cur, "%d", nf_settings()->trash_days);
+        char *t = nf_ask_name(GTK_WINDOW(w->window), _("Empty the trash by itself after how many days? (0 = never)"), cur);
+        if (t) {
+            nf_settings()->trash_days = CLAMP(atoi(t), 0, 3650);
+            nf_settings_save();
+            nf_trash_autoclean();
+            g_free(t);
+        }
     }
     else if (!strcmp(cmd, "split"))     toggle_split(w);
     else if (!strcmp(cmd, "copyother")) to_other_pane(w, NF_COPY);
@@ -1138,6 +1264,8 @@ void nf_window_context_menu(GtkWidget *from, GdkEvent *event)
         if (only_dir)
             menu_item(m, _("Paste into folder"), "pasteinto", TRUE);
         menu_item(m, _("Rename…"), "rename", TRUE);
+        menu_item(m, _("Copy to…"), "copyto", TRUE);
+        menu_item(m, _("Move to…"), "moveto", TRUE);
         menu_item(m, _("Make link"), "link", TRUE);
         menu_item(m, _("Copy path"), "copypath", TRUE);
         menu_item(m, NULL, NULL, FALSE);
@@ -1171,6 +1299,8 @@ void nf_window_context_menu(GtkWidget *from, GdkEvent *event)
     }
     g_clear_object(&only_dir);
     menu_item(m, NULL, NULL, FALSE);
+    if (!trash && nf_actions_append(m, GTK_WINDOW(w->window), sel, nf_view_dir(v)))
+        menu_item(m, NULL, NULL, FALSE);
     menu_item(m, _("Properties"), "properties", n <= 1);
     g_list_free_full(sel, g_object_unref);
     gtk_menu_attach_to_widget(GTK_MENU(m), w->window, NULL);
@@ -1307,14 +1437,23 @@ static void on_switch_before(GtkNotebook *nb, GtkWidget *page, guint n, Win *w)
 
 static void do_search(Win *w)
 {
-    if (current(w))
-        nf_view_set_filter(current(w), gtk_entry_get_text(GTK_ENTRY(w->search)),
-                           gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->subdirs)));
+    if (!current(w))
+        return;
+    gboolean content = gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->content_chk));
+    nf_view_set_content(current(w), content);
+    nf_view_set_filter(current(w), gtk_entry_get_text(GTK_ENTRY(w->search)),
+                       content || gtk_toggle_button_get_active(GTK_TOGGLE_BUTTON(w->subdirs)));
 }
 
 static void on_search(GtkSearchEntry *e, Win *w)
 {
     (void)e;
+    do_search(w);
+}
+
+static void on_subdirs_noop(GtkToggleButton *b, Win *w)
+{
+    (void)b;
     do_search(w);
 }
 
@@ -1546,6 +1685,7 @@ static void sync_menus(Win *w)
 }
 
 static void on_top_show(GtkWidget *menu, Win *w) { (void)menu; sync_menus(w); }
+static void on_file_show(GtkWidget *menu, Win *w) { on_top_show(menu, w); fill_templates(w, w->doc_item); }
 
 static void on_goto_item(GtkMenuItem *item, Win *w)
 {
@@ -1649,12 +1789,14 @@ static GtkWidget *build_menubar(Win *w)
 
     /* ---- File ---- */
     mb_top(bar, _("_File"), &m);
-    g_signal_connect(m, "show", G_CALLBACK(on_top_show), w);
+    g_signal_connect(m, "show", G_CALLBACK(on_file_show), w);
     mb_item(w, m, _("New Window"), "Ctrl+N", "window", 0, 0, NULL, FALSE);
     mb_item(w, m, _("New Tab"), "Ctrl+T", "tab", 0, 0, NULL, FALSE);
     mb_sep(m);
     mb_item(w, m, _("New Folder"), "Ctrl+Shift+N", "newfolder", WR, 0, NULL, FALSE);
     mb_item(w, m, _("New Empty File"), "", "newfile", WR, 0, NULL, FALSE);
+    w->doc_item = gtk_menu_item_new_with_label(_("New Document"));
+    gtk_menu_shell_append(GTK_MENU_SHELL(m), w->doc_item);
     mb_sep(m);
     mb_item(w, m, _("Open"), "", "open", SEL, 0, NULL, FALSE);
     mb_item(w, m, _("Open in New Tab"), "", "opentab", SEL, 0, NULL, FALSE);
@@ -1682,6 +1824,8 @@ static GtkWidget *build_menubar(Win *w)
     mb_item(w, m, _("Copy"), "Ctrl+C", "copy", SEL, 0, NULL, FALSE);
     mb_item(w, m, _("Paste"), "Ctrl+V", "paste", WR, 0, NULL, FALSE);
     mb_item(w, m, _("Paste Into Folder"), "", "pasteinto", SEL | WR, 0, NULL, FALSE);
+    mb_item(w, m, _("Copy to…"), "", "copyto", SEL, 0, NULL, FALSE);
+    mb_item(w, m, _("Move to…"), "", "moveto", SEL | WR, 0, NULL, FALSE);
     mb_item(w, m, _("Duplicate"), "", "duplicate", SEL | WR, 0, NULL, FALSE);
     mb_item(w, m, _("Make Link"), "", "link", SEL | WR, 0, NULL, FALSE);
     mb_item(w, m, _("Copy Location"), "Ctrl+Shift+C", "copypath", SEL, 0, NULL, FALSE);
@@ -1691,6 +1835,7 @@ static GtkWidget *build_menubar(Win *w)
     mb_item(w, m, _("Delete Permanently"), "Shift+Delete", "delete", SEL, 0, NULL, FALSE);
     mb_item(w, m, _("Restore from Trash"), "", "restore", SEL | NEED_TRASH, 0, NULL, FALSE);
     mb_item(w, m, _("Empty Trash"), "", "emptytrash", NEED_TRASH, 0, NULL, FALSE);
+    mb_item(w, m, _("Auto-Empty Trash…"), "", "autotrash", 0, 0, NULL, FALSE);
     mb_sep(m);
     mb_item(w, m, _("Select All"), "Ctrl+A", "selectall", 0, 0, NULL, FALSE);
     mb_item(w, m, _("Invert Selection"), "", "invert", 0, 0, NULL, FALSE);
@@ -1699,6 +1844,8 @@ static GtkWidget *build_menubar(Win *w)
     mb_sep(m);
     mb_item(w, m, _("Search…"), "Ctrl+F", "search", 0, 0, NULL, FALSE);
     mb_item(w, m, _("Keyboard Shortcuts…"), "", "editshortcuts", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Open Actions Folder"), "", "actionsdir", 0, 0, NULL, FALSE);
+    mb_item(w, m, _("Open Scripts Folder"), "", "scriptsdir", 0, 0, NULL, FALSE);
 
     /* ---- View ---- */
     mb_top(bar, _("_View"), &m);
@@ -1911,8 +2058,11 @@ void nf_window_new(GtkApplication *app, GFile *dir)
     w->subdirs = gtk_check_button_new_with_label(_("Include subfolders"));
     gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(w->subdirs), nf_settings()->search_sub);
     g_signal_connect(w->subdirs, "toggled", G_CALLBACK(on_subdirs), w);
+    w->content_chk = gtk_check_button_new_with_label(_("Search inside files"));
+    g_signal_connect(w->content_chk, "toggled", G_CALLBACK(on_subdirs_noop), w);
     gtk_box_pack_start(GTK_BOX(sbox), w->search, FALSE, FALSE, 0);
     gtk_box_pack_start(GTK_BOX(sbox), w->subdirs, FALSE, FALSE, 0);
+    gtk_box_pack_start(GTK_BOX(sbox), w->content_chk, FALSE, FALSE, 0);
     gtk_container_add(GTK_CONTAINER(w->search_bar), sbox);
     gtk_search_bar_connect_entry(GTK_SEARCH_BAR(w->search_bar), GTK_ENTRY(w->search));
     gtk_search_bar_set_show_close_button(GTK_SEARCH_BAR(w->search_bar), TRUE);

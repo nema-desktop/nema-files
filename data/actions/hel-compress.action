@@ -1,0 +1,6 @@
+[Action]
+Name=Compress with Hel Compress
+Name[ar]=ضغط بواسطة Hel Compress
+Exec=hel-compress %F
+Selection=any
+TryExec=hel-compress

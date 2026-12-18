@@ -1,0 +1,9 @@
+#!/bin/sh
+# Mounts a disk image (.iso/.img) read-only through udisks and says where it went.
+f="$1"
+[ -n "$f" ] || exit 1
+say() { notify-send "Nema Files" "$1" 2>/dev/null || echo "$1"; }
+out=$(udisksctl loop-setup -r -f "$f" 2>&1) || { say "$out"; exit 1; }
+dev=$(echo "$out" | sed -n 's/.* as \(\/dev\/loop[0-9]*\).*/\1/p')
+[ -n "$dev" ] || { say "$out"; exit 1; }
+say "$(udisksctl mount -b "$dev" 2>&1)"

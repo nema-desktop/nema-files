@@ -1,0 +1,8 @@
+[Action]
+Name=Flip horizontally
+Name[ar]=قلب أفقي
+Exec=nema-files-rotate flip %F
+Selection=any
+Extensions=jpg;jpeg;png;gif;bmp;webp
+Folder=no
+TryExec=nema-files-rotate

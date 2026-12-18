@@ -1,0 +1,8 @@
+[Action]
+Name=Rotate left
+Name[ar]=تدوير لليسار
+Exec=nema-files-rotate left %F
+Selection=any
+Extensions=jpg;jpeg;png;gif;bmp;webp
+Folder=no
+TryExec=nema-files-rotate
