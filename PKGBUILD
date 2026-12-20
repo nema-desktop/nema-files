@@ -7,7 +7,7 @@
 # E-mail            : helwanlinux@gmail.com
 
 pkgname=nema-files
-pkgver=0.9.1
+pkgver=0.9.2
 pkgrel=1
 pkgdesc="Nema Files: the file manager of Nema Desktop"
 arch=('x86_64')

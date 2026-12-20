@@ -1116,3 +1116,11 @@ msgstr ""
 
 msgid "Empty the trash by itself after how many days? (0 = never)"
 msgstr ""
+
+#: src/desktop.c
+msgid "Settings"
+msgstr ""
+
+#: src/desktop.c
+msgid "Cannot open Settings"
+msgstr ""

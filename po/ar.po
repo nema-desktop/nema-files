@@ -1151,3 +1151,11 @@ msgstr "بحث داخل الملفات"
 
 msgid "Empty the trash by itself after how many days? (0 = never)"
 msgstr "إفراغ المهملات تلقائياً بعد كم يوماً؟ (0 = أبداً)"
+
+#: src/desktop.c
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: src/desktop.c
+msgid "Cannot open Settings"
+msgstr "تعذّر فتح الإعدادات"

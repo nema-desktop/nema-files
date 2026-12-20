@@ -596,6 +596,12 @@ static void run_cmd(Desk *d, const char *cmd)
         if (p)
             nf_spawn_terminal(win, p);
         g_free(p);
+    } else if (!strcmp(cmd, "settings")) {
+        GError *err = NULL;
+        if (!g_spawn_command_line_async("nema-settings", &err)) {
+            nf_error(win, _("Cannot open Settings"), err->message);
+            g_error_free(err);
+        }
     } else if (!strcmp(cmd, "compress")) {
         if (sel)
             nf_archive_compress(win, sel, d->dir);
@@ -715,6 +721,20 @@ static void show_menu(Desk *d, GdkEvent *e)
         add_item(d, m, _("Open terminal here"), "terminal", TRUE);
     }
     add_item(d, m, NULL, NULL, FALSE);
+    {   /* the .action files (Open as Administrator, ...), the same ones the file windows show */
+        GList *asel = sel_files(d);
+        if (nf_actions_append(m, GTK_WINDOW(d->win), asel, d->dir))
+            add_item(d, m, NULL, NULL, FALSE);
+        g_list_free_full(asel, g_object_unref);
+    }
+    if (!n) {   /* Settings: only when the Nema settings application is installed */
+        char *ns = g_find_program_in_path("nema-settings");
+        if (ns) {
+            add_item(d, m, _("Settings"), "settings", TRUE);
+            add_item(d, m, NULL, NULL, FALSE);
+            g_free(ns);
+        }
+    }
     add_item(d, m, _("Properties"), "properties", TRUE);
     g_signal_connect(m, "selection-done", G_CALLBACK(on_menu_done), NULL);
     gtk_widget_show_all(m);

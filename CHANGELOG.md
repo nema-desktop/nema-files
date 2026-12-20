@@ -1,3 +1,5 @@
+0.9.2: the desktop's right-click menu now shows the same .action entries as the file windows (so "Open as Administrator" appears there too) and, on empty space,
+       "Settings" (only when nema-settings is installed); Arabic text for both.
 0.9.1: fixes: checksum job freed after it finishes or when Properties is closed (also while calculating); the trash is emptied item by item and the
        .trashinfo is kept when an item could not be deleted (retried next start); rotated images keep permissions and are written through a temporary file;
        JPEG rotation uses jpegtran -perfect and falls back to ImageMagick for sizes it cannot turn losslessly; animated GIFs keep all frames;
