@@ -1159,3 +1159,6 @@ msgstr "الإعدادات"
 #: src/desktop.c
 msgid "Cannot open Settings"
 msgstr "تعذّر فتح الإعدادات"
+
+msgid "This PC"
+msgstr "هذا الكمبيوتر"

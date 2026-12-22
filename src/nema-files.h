@@ -5,7 +5,7 @@
 #include <gio/gdesktopappinfo.h>
 #include <errno.h>
 
-#define NF_VERSION "0.9.2"
+#define NF_VERSION "0.9.3"
 
 /* ---- settings (settings.c): ~/.config/nema-files/settings.ini ---- */
 typedef struct {
@@ -107,6 +107,7 @@ char *nf_ask_name(GtkWindow *parent, const char *title, const char *initial);   
 void nf_spawn_terminal(GtkWindow *parent, const char *dir);
 
 /* ---- the desktop (desktop.c) ---- */
+void nf_empty_trash(GtkWindow *parent);
 void nf_desktop_new(GtkApplication *app);   /* icons of ~/Desktop, placed freely, positions remembered */
 void nf_window_open_tab(GtkWidget *from, GFile *dir);
 void nf_window_context_menu(GtkWidget *from, GdkEvent *event);

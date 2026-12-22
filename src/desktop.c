@@ -12,6 +12,9 @@
 #define MARGIN    12
 #define POS_GROUP "positions"
 
+/* the fixed icons; their names hold a '/', so no real file can collide with them */
+enum { SPECIAL_NONE, SPECIAL_PC, SPECIAL_HOME, SPECIAL_TRASH };
+
 typedef struct {
     GFile     *file;
     char      *name;         /* file name: the key of the saved position */
@@ -19,13 +22,14 @@ typedef struct {
     GdkPixbuf *pix;
     gboolean   selected, is_dir;
     int        x, y;
+    int        special;      /* SPECIAL_*: not a file of the Desktop folder */
 } Icon;
 
 typedef struct {
     GtkApplication *app;
     GtkWidget      *win, *area;
     GFile          *dir;
-    GFileMonitor   *monitor;
+    GFileMonitor   *monitor, *trash_monitor;
     guint           rescan_id, save_id;
     GList          *icons;          /* Icon*, the last one is drawn on top */
     GKeyFile       *pos;
@@ -172,6 +176,8 @@ static void clamp(Desk *d, Icon *i)
 static int icon_order(gconstpointer a, gconstpointer b)
 {
     const Icon *x = a, *y = b;
+    if (x->special || y->special)          /* This PC, Home, Trash come first */
+        return (x->special ? x->special : 100) - (y->special ? y->special : 100);
     if (x->is_dir != y->is_dir)
         return x->is_dir ? -1 : 1;
     return g_utf8_collate(x->label, y->label);
@@ -185,6 +191,85 @@ static Icon *find_name(Desk *d, const char *name)
     return NULL;
 }
 
+/* NEMA_DESKTOP_SHOW="pc home trash" (environment or nema.conf); an empty value hides all three */
+static char *special_wanted(void)
+{
+    const char *env = g_getenv("NEMA_DESKTOP_SHOW");
+    if (env)
+        return g_strdup(env);
+    char *path = g_build_filename(g_get_user_config_dir(), "nema", "nema.conf", NULL);
+    char *text = NULL, *value = NULL;
+    if (g_file_get_contents(path, &text, NULL, NULL)) {
+        char **lines = g_strsplit(text, "\n", -1);
+        for (int k = 0; lines[k]; k++) {
+            char *line = g_strstrip(lines[k]);
+            if (g_str_has_prefix(line, "NEMA_DESKTOP_SHOW=")) {
+                g_free(value);
+                value = g_strdup(line + strlen("NEMA_DESKTOP_SHOW="));
+            }
+        }
+        g_strfreev(lines);
+    }
+    g_free(text);
+    g_free(path);
+    return value ? value : g_strdup("pc home trash");
+}
+
+static gboolean trash_has_items(void)
+{
+    GFile *trash = g_file_new_for_uri("trash:///");
+    GFileEnumerator *en = g_file_enumerate_children(trash, "standard::name", G_FILE_QUERY_INFO_NOFOLLOW_SYMLINKS, NULL, NULL);
+    GFileInfo *first = en ? g_file_enumerator_next_file(en, NULL, NULL) : NULL;
+    gboolean full = first != NULL;
+    g_clear_object(&first);
+    g_clear_object(&en);
+    g_object_unref(trash);
+    return full;
+}
+
+static void add_specials(Desk *d, GList **fresh, GList **fresh_icons, GHashTable *present)
+{
+    static const struct { int id; const char *word, *name, *svg, *fallback; } defs[] = {
+        { SPECIAL_PC,    "pc",    "/pc",    "computer",    "computer" },
+        { SPECIAL_HOME,  "home",  "/home",  "home",        "user-home" },
+        { SPECIAL_TRASH, "trash", "/trash", "trash-empty", "user-trash" },
+    };
+    char *wanted = special_wanted();
+    for (guint k = 0; k < G_N_ELEMENTS(defs); k++) {
+        if (!strstr(wanted, defs[k].word))
+            continue;
+        Icon *i = find_name(d, defs[k].name);
+        if (!i) {
+            i = g_new0(Icon, 1);
+            i->name = g_strdup(defs[k].name);
+            i->special = defs[k].id;
+            i->x = G_MININT;
+            if (i->special == SPECIAL_HOME)
+                i->file = g_file_new_for_path(g_get_home_dir());
+            else
+                i->file = g_file_new_for_uri(i->special == SPECIAL_PC ? "file:///" : "trash:///");
+            *fresh_icons = g_list_append(*fresh_icons, i);
+        }
+        *fresh = g_list_append(*fresh, i);
+        const char *svg = defs[k].svg, *fallback = defs[k].fallback;
+        if (i->special == SPECIAL_TRASH && trash_has_items()) {
+            svg = "trash-full";
+            fallback = "user-trash-full";
+        }
+        g_free(i->label);
+        i->label = g_strdup(i->special == SPECIAL_PC ? _("This PC") : i->special == SPECIAL_HOME ? _("Home") : _("Trash"));
+        i->is_dir = TRUE;
+        char *path = g_strdup_printf("%s/icons/%s.svg", NF_DATADIR, svg);
+        GIcon *icon = g_themed_icon_new(fallback);
+        g_clear_object(&i->pix);
+        i->pix = load_pixbuf(d->area, icon, NULL, path);
+        g_object_unref(icon);
+        g_free(path);
+        g_hash_table_add(present, i->name);
+    }
+    g_free(wanted);
+}
+
 /* reads the folder again: new files get a place, gone ones disappear, the rest stay where they are */
 static void rescan(Desk *d)
 {
@@ -194,6 +279,7 @@ static void rescan(Desk *d)
         G_FILE_QUERY_INFO_NONE, NULL, NULL);
     GList *fresh = NULL, *fresh_icons = NULL;
     GHashTable *present = g_hash_table_new(g_str_hash, g_str_equal);
+    add_specials(d, &fresh, &fresh_icons, present);
     while (en) {
         GFileInfo *info = NULL;
         GFile *child = NULL;
@@ -389,7 +475,7 @@ static GList *sel_files(Desk *d)
 {
     GList *out = NULL;
     for (GList *l = d->icons; l; l = l->next)
-        if (((Icon *)l->data)->selected)
+        if (((Icon *)l->data)->selected && !((Icon *)l->data)->special)
             out = g_list_append(out, g_object_ref(((Icon *)l->data)->file));
     return out;
 }
@@ -411,7 +497,28 @@ static Icon *sel_single_dir(Desk *d)
                 return NULL;
             only = l->data;
         }
-    return only && only->is_dir ? only : NULL;
+    return only && only->is_dir && !only->special ? only : NULL;
+}
+
+/* the selection is exactly one fixed icon, or only fixed icons: the first of them */
+static Icon *sel_only_special(Desk *d)
+{
+    Icon *first = NULL;
+    for (GList *l = d->icons; l; l = l->next) {
+        Icon *i = l->data;
+        if (!i->selected)
+            continue;
+        if (!i->special)
+            return NULL;
+        if (!first)
+            first = i;
+    }
+    return first;
+}
+
+static gboolean accepts_drop(Icon *i)
+{
+    return i->is_dir && i->special != SPECIAL_PC;
 }
 
 static void raise_icon(Desk *d, Icon *i)
@@ -425,7 +532,7 @@ static void raise_icon(Desk *d, Icon *i)
 static void open_icon(Desk *d, Icon *i)
 {
     char *path = g_file_get_path(i->file);
-    if (i->is_dir) {
+    if (i->special || i->is_dir) {
         nf_window_new(d->app, i->file);
     } else {
         GDesktopAppInfo *app = path && g_str_has_suffix(path, ".desktop") ? g_desktop_app_info_new_from_filename(path) : NULL;
@@ -539,8 +646,6 @@ static void run_cmd(Desk *d, const char *cmd)
 {
     GtkWindow *win = GTK_WINDOW(d->win);
     GList *sel = sel_files(d);
-    Icon *one = sel && !sel->next ? find_name(d, ((char *)NULL) ? "" : "") : NULL;
-    (void)one;
     Icon *dir_icon = sel_single_dir(d);
     if (!strcmp(cmd, "open")) {
         for (GList *l = d->icons; l; l = l->next)
@@ -548,7 +653,7 @@ static void run_cmd(Desk *d, const char *cmd)
                 open_icon(d, l->data);
     } else if (!strcmp(cmd, "openwith")) {
         for (GList *l = d->icons; l; l = l->next)
-            if (((Icon *)l->data)->selected) {
+            if (((Icon *)l->data)->selected && !((Icon *)l->data)->special) {
                 open_with(d, l->data);
                 break;
             }
@@ -577,7 +682,10 @@ static void run_cmd(Desk *d, const char *cmd)
             gtk_widget_destroy(q);
         }
     } else if (!strcmp(cmd, "properties")) {
-        nf_properties(win, sel ? sel->data : d->dir);
+        Icon *fixed = sel_only_special(d);
+        nf_properties(win, fixed ? fixed->file : sel ? sel->data : d->dir);
+    } else if (!strcmp(cmd, "emptytrash")) {
+        nf_empty_trash(win);
     } else if (!strcmp(cmd, "newfolder")) {
         create_item(d, TRUE);
     } else if (!strcmp(cmd, "newfile")) {
@@ -675,6 +783,20 @@ static void show_menu(Desk *d, GdkEvent *e)
     GtkWidget *m = gtk_menu_new();
     guint n = sel_count(d);
     Icon *dir_icon = sel_single_dir(d);
+    Icon *fixed = sel_only_special(d);
+    if (fixed) {
+        add_item(d, m, _("Open"), "open", TRUE);
+        if (fixed->special == SPECIAL_TRASH)
+            add_item(d, m, _("Empty Trash"), "emptytrash", trash_has_items());
+        if (fixed->special != SPECIAL_TRASH) {
+            add_item(d, m, NULL, NULL, FALSE);
+            add_item(d, m, _("Properties"), "properties", TRUE);
+        }
+        g_signal_connect(m, "selection-done", G_CALLBACK(on_menu_done), NULL);
+        gtk_widget_show_all(m);
+        gtk_menu_popup_at_pointer(GTK_MENU(m), e);
+        return;
+    }
     if (n) {
         gboolean one_archive = FALSE;
         if (n == 1) {
@@ -842,7 +964,7 @@ static gboolean on_release(GtkWidget *w, GdkEventButton *e, Desk *d)
 static gboolean on_drag_motion(GtkWidget *w, GdkDragContext *ctx, int x, int y, guint time, Desk *d)
 {
     Icon *over = icon_at(d, x, y);
-    if (over && (!over->is_dir || (d->dragging_self && over->selected)))
+    if (over && (!accepts_drop(over) || (d->dragging_self && over->selected)))
         over = NULL;
     if (over != d->drop_target) {
         d->drop_target = over;
@@ -851,6 +973,8 @@ static gboolean on_drag_motion(GtkWidget *w, GdkDragContext *ctx, int x, int y, 
     GdkDragAction act = nf_drag_action(w, ctx);
     if (d->dragging_self && !over)
         act = GDK_ACTION_MOVE;                 /* only repositioning */
+    if (over && over->special == SPECIAL_TRASH)
+        act = GDK_ACTION_MOVE;
     gdk_drag_status(ctx, act, time);
     return TRUE;
 }
@@ -910,17 +1034,18 @@ static void reposition(Desk *d, int x, int y)
 static gboolean on_drag_drop(GtkWidget *w, GdkDragContext *ctx, int x, int y, guint time, Desk *d)
 {
     Icon *over = icon_at(d, x, y);
-    if (over && (!over->is_dir || (d->dragging_self && over->selected)))
+    if (over && (!accepts_drop(over) || (d->dragging_self && over->selected)))
         over = NULL;
     if (d->dragging_self) {
         GdkDragAction act = nf_drag_action(w, ctx);
-        if (over) {
-            GList *files = sel_files(d);
-            nf_ops_start(GTK_WINDOW(d->win), act == GDK_ACTION_COPY ? NF_COPY : NF_MOVE, files, over->file);
-            g_list_free_full(files, g_object_unref);
-        } else {
+        GList *files = over ? sel_files(d) : NULL;    /* never holds This PC, Home or Trash */
+        if (!files)
             reposition(d, x, y);
-        }
+        else if (over->special == SPECIAL_TRASH)
+            nf_ops_start(GTK_WINDOW(d->win), NF_TRASH, files, NULL);
+        else
+            nf_ops_start(GTK_WINDOW(d->win), act == GDK_ACTION_COPY ? NF_COPY : NF_MOVE, files, over->file);
+        g_list_free_full(files, g_object_unref);
         d->drop_target = NULL;
         gtk_drag_finish(ctx, TRUE, FALSE, time);
         return TRUE;
@@ -940,7 +1065,7 @@ static void on_drag_received(GtkWidget *w, GdkDragContext *ctx, int x, int y, Gt
         for (int k = 0; uris[k]; k++)
             files = g_list_append(files, g_file_new_for_uri(uris[k]));
         Icon *over = icon_at(d, x, y);
-        if (over && !over->is_dir)
+        if (over && !accepts_drop(over))
             over = NULL;
         GFile *dest = over ? over->file : d->dir;
         if (!over) {      /* the icons appear where they were dropped */
@@ -952,7 +1077,10 @@ static void on_drag_received(GtkWidget *w, GdkDragContext *ctx, int x, int y, Gt
             }
         }
         GdkDragAction act = nf_drag_action(w, ctx);
-        nf_ops_start(GTK_WINDOW(d->win), act == GDK_ACTION_COPY ? NF_COPY : NF_MOVE, files, dest);
+        if (over && over->special == SPECIAL_TRASH)
+            nf_ops_start(GTK_WINDOW(d->win), NF_TRASH, files, NULL);
+        else
+            nf_ops_start(GTK_WINDOW(d->win), act == GDK_ACTION_COPY ? NF_COPY : NF_MOVE, files, dest);
         g_list_free_full(files, g_object_unref);
         ok = TRUE;
     }
@@ -1097,6 +1225,11 @@ void nf_desktop_new(GtkApplication *app)
     d->monitor = g_file_monitor_directory(d->dir, G_FILE_MONITOR_NONE, NULL, NULL);
     if (d->monitor)
         g_signal_connect(d->monitor, "changed", G_CALLBACK(on_monitor), d);
+    GFile *trash = g_file_new_for_uri("trash:///");     /* the trash icon shows empty or full */
+    d->trash_monitor = g_file_monitor_directory(trash, G_FILE_MONITOR_NONE, NULL, NULL);
+    if (d->trash_monitor)
+        g_signal_connect(d->trash_monitor, "changed", G_CALLBACK(on_monitor), d);
+    g_object_unref(trash);
     rescan(d);
     gtk_widget_grab_focus(d->area);
 }

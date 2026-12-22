@@ -25,6 +25,7 @@ install: all
 	install -Dm755 nema-files $(DESTDIR)$(PREFIX)/bin/nema-files
 	install -Dm644 nema-files.desktop $(DESTDIR)$(PREFIX)/share/applications/nema-files.desktop
 	install -Dm644 nema-files-desktop.desktop $(DESTDIR)/etc/xdg/autostart/nema-files-desktop.desktop
+	for i in data/icons/*.svg; do install -Dm644 $$i $(DESTDIR)$(PREFIX)/share/nema-files/icons/$$(basename $$i); done
 	for b in data/bin/*; do install -Dm755 $$b $(DESTDIR)$(PREFIX)/bin/$$(basename $$b); done
 	for a in data/actions/*.action; do install -Dm644 $$a $(DESTDIR)$(PREFIX)/share/nema-files/actions/$$(basename $$a); done
 	for l in $(LANGS); do install -Dm644 po/$$l.mo $(DESTDIR)$(PREFIX)/share/locale/$$l/LC_MESSAGES/nema-files.mo; done

@@ -1,3 +1,5 @@
+0.9.3: "Open terminal here" follows NEMA_TERMINAL from ~/.config/nema/nema.conf, then hel-terminal, then xterm (no generic terminals, like
+       `nema-open terminal`, so the two now open the same one; before, Nema Files also tried x-terminal-emulator, gnome-terminal and others).
 0.9.2: the desktop's right-click menu now shows the same .action entries as the file windows (so "Open as Administrator" appears there too) and, on empty space,
        "Settings" (only when nema-settings is installed); Arabic text for both.
 0.9.1: fixes: checksum job freed after it finishes or when Properties is closed (also while calculating); the trash is emptied item by item and the

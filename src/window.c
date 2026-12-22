@@ -364,22 +364,56 @@ static GFile *selected_dir(Win *w)
     return r;
 }
 
+/* NEMA_TERMINAL="a b" from ~/.config/nema/nema.conf: the words are tried first, in order, like nema-open does. */
+static char *conf_terminal(void)
+{
+    char *path = g_build_filename(g_get_user_config_dir(), "nema", "nema.conf", NULL);
+    char *text = NULL, *value = NULL;
+    if (g_file_get_contents(path, &text, NULL, NULL)) {
+        char **lines = g_strsplit(text, "\n", -1);
+        for (char **l = lines; *l && !value; l++) {
+            const char *p = g_strstrip(*l);
+            if (!g_str_has_prefix(p, "NEMA_TERMINAL="))
+                continue;
+            value = g_strdup(p + strlen("NEMA_TERMINAL="));
+            g_strstrip(value);
+            size_t n = strlen(value);
+            if (n >= 2 && (value[0] == '"' || value[0] == '\'') && value[n - 1] == value[0]) {
+                value[n - 1] = '\0';
+                memmove(value, value + 1, n - 1);
+            }
+        }
+        g_strfreev(lines);
+    }
+    g_free(text);
+    g_free(path);
+    return value;
+}
+
 void nf_spawn_terminal(GtkWindow *parent, const char *dir)
 {
-    static const char *terms[] = { "hel-terminal", "x-terminal-emulator", "xfce4-terminal",
-                                   "gnome-terminal", "konsole", "alacritty", "xterm" };
-    for (guint i = 0; i < G_N_ELEMENTS(terms); i++) {
-        char *bin = g_find_program_in_path(terms[i]);
-        if (!bin)
-            continue;
-        char *argv[] = { bin, NULL };
-        GError *error = NULL;
-        if (!g_spawn_async(dir, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &error))
-            nf_error(parent, _("Cannot open a terminal"), error->message);
-        g_clear_error(&error);
-        g_free(bin);
-        break;
+    /* exactly nema-open's choice: the user's NEMA_TERMINAL, then hel-terminal, then xterm; no generic alternatives */
+    static const char *terms[] = { "hel-terminal", "xterm" };
+    char *conf = conf_terminal();
+    char **chosen = conf ? g_strsplit_set(conf, " \t", -1) : NULL;
+    char *bin = NULL;
+    for (char **c = chosen; c && *c && !bin; c++)
+        if (**c)
+            bin = g_find_program_in_path(*c);
+    for (guint i = 0; !bin && i < G_N_ELEMENTS(terms); i++)
+        bin = g_find_program_in_path(terms[i]);
+    g_strfreev(chosen);
+    g_free(conf);
+    if (!bin) {
+        nf_error(parent, _("Cannot open a terminal"), _("No terminal program was found."));
+        return;
     }
+    char *argv[] = { bin, NULL };
+    GError *error = NULL;
+    if (!g_spawn_async(dir, argv, NULL, G_SPAWN_DEFAULT, NULL, NULL, NULL, &error))
+        nf_error(parent, _("Cannot open a terminal"), error->message);
+    g_clear_error(&error);
+    g_free(bin);
 }
 
 static void open_terminal(Win *w)
@@ -525,7 +559,7 @@ static void make_links(Win *w)
     g_list_free_full(sel, g_object_unref);
 }
 
-static void empty_trash(Win *w)
+void nf_empty_trash(GtkWindow *parent)
 {
     GFile *trash = g_file_new_for_uri("trash:///");
     GList *all = NULL;
@@ -539,7 +573,7 @@ static void empty_trash(Win *w)
     }
     g_clear_object(&en);
     if (all) {
-        GtkWidget *d = gtk_message_dialog_new(GTK_WINDOW(w->window), GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
+        GtkWidget *d = gtk_message_dialog_new(parent, GTK_DIALOG_MODAL, GTK_MESSAGE_WARNING, GTK_BUTTONS_NONE,
                                               "%s", _("Empty the trash?"));
         gtk_message_dialog_format_secondary_text(GTK_MESSAGE_DIALOG(d), "%s", _("All items in the trash will be deleted for good."));
         gtk_dialog_add_buttons(GTK_DIALOG(d), _("_Cancel"), GTK_RESPONSE_CANCEL, _("_Empty trash"), GTK_RESPONSE_OK, NULL);
@@ -547,7 +581,7 @@ static void empty_trash(Win *w)
         int r = gtk_dialog_run(GTK_DIALOG(d));
         gtk_widget_destroy(d);
         if (r == GTK_RESPONSE_OK)
-            nf_ops_start(GTK_WINDOW(w->window), NF_DELETE, all, NULL);
+            nf_ops_start(parent, NF_DELETE, all, NULL);
     }
     g_list_free_full(all, g_object_unref);
     g_object_unref(trash);
@@ -1039,7 +1073,7 @@ static void run(Win *w, const char *cmd)
     }
     else if (!strcmp(cmd, "copypath"))  copy_paths(w);
     else if (!strcmp(cmd, "link"))      { if (!in_trash) make_links(w); }
-    else if (!strcmp(cmd, "emptytrash")) empty_trash(w);
+    else if (!strcmp(cmd, "emptytrash")) nf_empty_trash(GTK_WINDOW(w->window));
     else if (!strcmp(cmd, "bookmark")) {
         GFile *target = selected_dir(w);
         add_bookmark(w, target ? target : dir);

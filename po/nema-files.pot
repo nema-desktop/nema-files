@@ -1124,3 +1124,6 @@ msgstr ""
 #: src/desktop.c
 msgid "Cannot open Settings"
 msgstr ""
+
+msgid "This PC"
+msgstr ""

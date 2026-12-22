@@ -8,5 +8,6 @@ Exec=nema-files --desktop
 Icon=user-desktop
 Terminal=false
 NoDisplay=true
-OnlyShowIn=X-Nema;ICEWM;
+OnlyShowIn=X-Nema;IceWM;ICEWM;
+NotShowIn=Nema;
 X-GNOME-Autostart-enabled=true
